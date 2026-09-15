@@ -152,7 +152,7 @@ The fix is product-level, not cosmetic — and this is exactly the case where th
 
 ```bash
 rg -n -i 'stripe|paypal|iyzico|paddle|lemonsqueezy|checkout|payment' src/ | head -20
-rg -n '@capgo/native-purchases|react-native-iap|@revenuecat|purchases' package.json
+rg -n '@capgo/native-purchases|react-native-iap|@iap|purchases' package.json
 rg -n -i 'subscription|premium|upgrade|pro plan' src/ | head -20
 ```
 
