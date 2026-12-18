@@ -35,7 +35,7 @@
   <text x="22" y="601" xml:space="preserve"><tspan fill="#7f8aa3">          │ &lt;div role="dialog" className="sheet"&gt;</tspan></text>
   <text x="22" y="621" xml:space="preserve"><tspan fill="#7f8aa3">          └ fix: Render it with createPortal(..., document.body), or use a native &lt;dialog&gt; with showModal().</tspan></text>
   <text x="22" y="641" xml:space="preserve"></text>
-  <text x="22" y="661" xml:space="preserve"><tspan fill="#7f8aa3">  7 rule(s) ran, 0 skipped, 58 ms</tspan></text>
+  <text x="22" y="661" xml:space="preserve"><tspan fill="#7f8aa3">  7 rule(s) ran, 0 skipped, 44 ms</tspan></text>
   <text x="22" y="681" xml:space="preserve"><tspan fill="#ff6b81">✗ RESULT: FAIL — 6 error(s), 1 warning(s), 0 note(s)</tspan></text>
   </g>
 </svg>
