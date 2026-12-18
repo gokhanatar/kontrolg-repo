@@ -1,0 +1,52 @@
+name: kontrolg
+description: Deterministic pre-ship checks for mobile apps. Findings appear in GitHub code scanning.
+branding:
+  icon: check-circle
+  color: purple
+inputs:
+  path:
+    description: Project directory to scan
+    default: .
+  fail-on:
+    description: Lowest severity that fails the job (error | warning | note)
+    default: error
+  only:
+    description: Comma-separated rule ids or areas (empty = all)
+    default: ''
+  upload-sarif:
+    description: Upload results to GitHub code scanning (needs security-events write)
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Build kontrolg
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --no-audit --no-fund && npm run build
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        KG_PATH: ${{ inputs.path }}
+        KG_FAIL_ON: ${{ inputs.fail-on }}
+        KG_ONLY: ${{ inputs.only }}
+      run: |
+        set +e
+        args=(scan "$KG_PATH" --format sarif --output kontrolg.sarif --fail-on "$KG_FAIL_ON")
+        [ -n "$KG_ONLY" ] && args+=(--only "$KG_ONLY")
+        node "${{ github.action_path }}/dist/cli.js" "${args[@]}"
+        echo "exit-code=$?" >> "$GITHUB_OUTPUT"
+    - name: Upload SARIF
+      if: ${{ inputs.upload-sarif == 'true' && always() }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: kontrolg.sarif
+        category: kontrolg
+    - name: Gate
+      shell: bash
+      run: |
+        code="${{ steps.scan.outputs.exit-code }}"
+        [ "$code" = "0" ] || [ "$code" = "3" ] || exit "$code"
