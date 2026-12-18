@@ -141,7 +141,7 @@ rg -n -i 'coming soon|çok yakında|yakında|placeholder|lorem ipsum|TODO|Under 
 
 **Spam / template (Guideline 4.3).** Apple rejects apps that read as one of many near-identical builds:
 - The same codebase reskinned and submitted repeatedly, or an app built from an unmodified template.
-- **This is the trap for a solo developer with a large portfolio**: several apps sharing a template, similar names, and similar screenshots can trip 4.3(b) even when each app is genuinely different. Each submission needs a distinct purpose, its own UI, and metadata that does not read as a series.
+- **Several apps from one developer** that share a template, similar names and similar screenshots can trip 4.3(b) even when each app is genuinely different. Each submission needs a distinct purpose, its own UI, and metadata that does not read as a series.
 - Duplicate functionality with an app already on the store under a different name.
 
 The fix is product-level, not cosmetic — and this is exactly the case where the appeal (below) matters, because a real differentiator often exists and simply was not stated.
