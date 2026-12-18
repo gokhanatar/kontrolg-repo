@@ -19,7 +19,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v6
       with:
         node-version: 22
     - name: Build kontrolg
@@ -41,7 +41,7 @@ runs:
         echo "exit-code=$?" >> "$GITHUB_OUTPUT"
     - name: Upload SARIF
       if: ${{ inputs.upload-sarif == 'true' && always() }}
-      uses: github/codeql-action/upload-sarif@v3
+      uses: github/codeql-action/upload-sarif@v4
       with:
         sarif_file: kontrolg.sarif
         category: kontrolg
