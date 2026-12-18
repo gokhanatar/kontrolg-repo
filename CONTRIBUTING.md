@@ -2,43 +2,56 @@
 
 ## Most wanted
 
-**1. Detection rules for other stacks.** The rules in `audit-rules.md` were built and field-tested on React / Vite / Capacitor / Supabase / Firebase. Django, Rails, Go, .NET, Next.js server actions, React Native and Flutter are all uncovered. A new stack section is the highest-value contribution.
+1. **Rules for stacks that are not covered yet** — React Native, Flutter, native Android (Kotlin), Supabase edge functions. A rule for a new stack lands with fixtures from that stack, not with patterns nobody has run.
+2. **False-positive reports.** A rule that fires on correct code is a bug. Open an issue with a minimal snippet and the rule id. A narrower rule helps everyone; a tool that cries wolf gets switched off.
+3. **Defects the tools walked past.** If a scan or a `/kontrolg` pass missed something real, describe the shape of it. That is usually the next rule.
 
-**2. False positive reports.** If a pattern fires on correct code, that is a bug. Open an issue with the snippet and the rule that matched. Narrowing a rule helps everyone — a tool that cries wolf gets ignored.
+## Development
 
-**3. Findings the skill missed.** If you ran a pass and it walked past something real, say what it was and where. That usually becomes a new pattern.
+```bash
+npm ci
+npm run typecheck      # tsc --noEmit over src/ and test/
+npm test               # vitest
+npm run build          # emits dist/
+node dist/cli.js scan examples/demo-app
+```
 
-## What makes a good rule
+Requires Node 20 or newer. There are no runtime dependencies, and a new one needs a strong reason.
 
-Every rule in `audit-rules.md` follows the same shape:
+## Adding a rule
 
-- **A search that produces suspicion** — a grep/rg command
-- **A confirming step** — a second search, or "open this file and read it"
-- **What to check** — the actual judgment, in plain sentences
-- **A false-positive warning** where the pattern is known to over-fire
+A rule is one file in `src/rules/` exporting a `Rule` (see [`src/types.ts`](src/types.ts)). Use [`src/rules/no-remote-assets.ts`](src/rules/no-remote-assets.ts) as the smallest complete example.
 
-Rules that only do the first part will not be merged. The skill's credibility depends on findings being real, so a rule without a verification step is worse than no rule.
+1. **Metadata.** `id` is `area/kebab-name` (areas: `review`, `store`, `iap`, `security`, `i18n`, `assets`, `layout`, `ios`, `release` — add one only when none fits). Give a default `severity`, public guideline `references`, and a `rationale` that says what breaks in production, in one paragraph.
+2. **`applies(ctx)`** returns `true`, or a short reason string. A rule that does not apply is reported as *skipped with that reason* — never as passed.
+3. **`check(ctx)`** reads only through the context (`ctx.files`, `ctx.read`, `ctx.readJson`, `ctx.hasDep`) and returns findings. Each finding has a `file` and `line` when a location exists, `evidence` from `lineAt()`, and a `fix` that is one concrete step. Use `notes` for what the rule could not check.
+4. **No side effects.** No network, no writes, no child processes. If a check truly needs to run something (the project's own tests), it goes through an injected hook on the context, opt-in from the CLI.
+5. **Register** the rule in [`src/rules/index.ts`](src/rules/index.ts), in the group that matches its stakes.
+6. **Fixtures** in `test/fixtures/<rule-file>/`: a `good` project that must produce zero findings and at least one `bad` project per detection branch. Write them by hand and keep them minimal; never copy code from a real app. Test files inside fixtures are named `*.spec.ts` so Vitest does not collect them.
+7. **Tests** in `test/rules/<rule-file>.test.ts`: bad → the exact findings expected, good → none, plus the skipped-reason case. Break the detection on purpose once and watch the test go red.
+8. **Docs** in `docs/rules/<area>-<name>.md`: what it catches, why it matters, a short bad/good example, how to fix, how to suppress, and **limits** — what the rule cannot see.
+9. Add the rule to the table in the README.
 
-Rules must also respect the over-engineering filter: do not add a check that pushes infrastructure nobody at that scale needs.
+## Before you open a pull request
 
-## Testing a change
+```bash
+npm run typecheck && npm test && npm run build && npm run leak-check
+```
 
-There is no test suite — this is a prompt, not a program. To validate a change:
+- One logical change per commit, conventional prefix (`feat(rules):`, `fix:`, `docs:`, `test:`).
+- End the message with a `Verified:` line naming what you actually ran, e.g. `Verified: tsc; vitest 101/101`. If nothing ran, write `Verified: none (<reason>)`.
+- Do not weaken a failing check to make it pass. If a check is wrong, say why in the PR and change it on purpose, with a test that shows the new behaviour.
 
-1. Install locally (`./install.sh`)
-2. Run `/kontrolg` on a real project, ideally one you know well
-3. Check whether your new rule fired, and whether it fired *correctly*
-4. Note the false positive rate in the PR description
+## Skills (`skills/`)
 
-Reports from real projects are welcome in the PR (redact anything sensitive — never paste secrets, even expired ones).
+The skill files are prompts, not programs, so they are validated by use:
 
-## Style
+1. `./install.sh`
+2. Run `/kontrolg` or `/store-preflight` on a project you know well.
+3. Check that a new instruction fired, and fired *correctly*. Note false positives in the PR.
 
-- English in all files under `skills/`
-- Imperative, second person: "Check whether...", not "One should check..."
-- No emoji in the skill files
-- Keep `SKILL.md` lean; detail belongs in `references/`, which load on demand
+Every check in `audit-rules.md` has the same shape: a search that produces suspicion, a confirming step (a second search, or "open this file"), the judgment in plain sentences, and a false-positive warning where the pattern is known to over-fire. A check without a confirming step will not be merged. English only, imperative mood, no emoji; keep `SKILL.md` lean and put detail in `references/`, which load on demand.
 
 ## License
 
-By contributing you agree your work is released under the MIT License.
+By contributing you agree that your work is released under the MIT License.

@@ -42,6 +42,8 @@ ls ios/App/App 2>/dev/null; ls android/app/src/main 2>/dev/null
 cat android/app/build.gradle 2>/dev/null | head -40
 ```
 
+If the kontrolg engine is available, run it now: `npx kontrolg scan . --only review,store,iap,i18n --format json`. Its `review/*`, `store/*`, `iap/*` and `i18n/*` findings are blockers or risks with evidence attached; carry them into the report under their rule ids instead of re-checking those patterns by hand.
+
 Determine:
 - **Platform**: iOS, Android, or both. Native, Capacitor, React Native, Flutter?
 - **Store presence**: is this a first submission or an update? (An update to a live app is judged against a different risk profile — new permissions and new SDKs are what break it.)

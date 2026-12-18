@@ -97,3 +97,26 @@ Both skills gained the gaps that a practitioner checklist surfaced — added onl
 
 ### Added
 - **Guideline 3.1.2 subscription legal links, in all three required places.** Apple checks the paywall, the App Store Connect privacy field, and the App Description (or a custom EULA in the License Agreement field) — and rejects with the same text when any one is missing. Developers typically have two of the three, which is why this rejection repeats across submissions.
+
+## [2.0.0-alpha.1] — 2026-12-18
+
+kontrolg gains a deterministic half. The skills keep the judgment; the new engine gives the same answer on every run, in CI.
+
+### Added
+- **`kontrolg scan`** — a TypeScript rule engine with zero runtime dependencies. Offline and read-only: no network calls, no writes into the scanned project. Text, JSON and SARIF 2.1.0 output; exit codes 0 / 2 / 1 / 3 (pass / findings / crashed or bad input / nothing to check).
+- **14 rules**:
+  `review/hidden-features`, `review/ugc-safeguards`, `review/permission-denied-path`, `review/external-payment-and-ratings`, `store/trademarks`, `iap/refund-revocation`, `iap/subscription-logic`, `security/backend-hardening`, `i18n/permission-strings`, `assets/no-remote-assets`, `layout/safe-area`, `layout/sheet-focus`, `ios/widget-config`, `release/whats-new`.
+- **`.kontrolg.json`** — per-rule severity or `off`, and suppressions that must carry a written reason (20+ characters). Reasons travel into SARIF.
+- **GitHub Action** (`action.yml`) — scans, uploads SARIF to code scanning, gates the job.
+- **CI** on Node 20 and 22: typecheck, 95 tests with coverage, CLI smoke tests, leak gate.
+- **Docs** — a page per rule (what it catches, why, example, fix, suppression, limits), a demo app with seeded defects, a terminal capture generated from a real run, a roadmap.
+- **Leak gate** (`scripts/leak-check.mjs`) — generic secret shapes plus a private, never-committed denylist, over the working tree or a commit range.
+
+### Security
+- Reads are confined to the project root: symlinks that resolve outside it are never followed.
+- URL patterns use bounded quantifiers, so a pathological minified line cannot make a scan quadratic.
+- The text reporter strips control characters, line breaks and bidi overrides from scanned content, so a file cannot print a fake `RESULT: PASS` line.
+
+### Changed
+- The `/kontrolg` and `/store-preflight` skills run the engine first when it is available and carry its findings into their reports instead of re-deriving them.
+- Skills gain: paywall audit (benefit vs gate, store-sourced prices, restore, legal links), list-rendering stutter, RPC error detail across service boundaries, client-state vs persistence drift, storage-rule wildcard mismatches.
