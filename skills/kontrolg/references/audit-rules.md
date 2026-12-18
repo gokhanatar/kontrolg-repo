@@ -365,6 +365,58 @@ rg -n 'backup|pg_dump|point-in-time|PITR|retention' -i --include='*.yml' --inclu
 - GDPR/CCPA: retention period, deletion request flow, data minimization, possibility of minors (COPPA / age gate).
 - With an ad SDK: correct configuration for child-directed content.
 
+### In-app purchases and the paywall (StoreKit / Play Billing / RevenueCat)
+
+Once an app sells a subscription or one-time purchase, the paywall is a distinct
+surface with its own failure modes — and its own rejection reasons. Scan it whenever
+`purchase`, `StoreKit`, `BillingClient`, `entitlement`, `Purchases`, `.priceString`,
+or a `paywall`/`pro`/`premium` component appears.
+
+```bash
+rg -n -i 'paywall|entitlement|isPro|premium|subscription|purchase|storekit|billingclient|displayPrice|priceString|productId' src/
+```
+
+- **The promise must equal the lock.** The single highest-yield paywall bug: the
+  paywall advertises features ("export to PDF", "unlimited items", "advanced
+  statistics") that are **not actually gated** in the code. List every benefit the
+  paywall names, then grep for an `isPro()` / entitlement check on each one's code
+  path. A feature that is sold but runs for free is both a revenue leak *and* an
+  App Store 3.1.2 / Play rejection (the subscription description must match what it
+  unlocks). Either gate it or remove the claim — the two must agree.
+- **Prices come from the store, never hard-coded.** The displayed price must be the
+  store's localized string (`product.displayPrice`, `getFormattedPrice()`), not a
+  literal in the app or a self-formatted number. Store prices vary by country, tax
+  and currency, change without an app update, and Apple/Google require the real one.
+  A hard-coded `"$4.99"` is a finding. Numeric amounts may be used only for
+  derived math (e.g. yearly savings %), and only when currencies match — mixing
+  currencies in a comparison shows a wrong number, so it must be suppressed.
+- **Legal links must resolve.** Terms of Use and Privacy Policy links on the paywall
+  are mandatory and must actually load — `curl -so /dev/null -w '%{http_code}'` each
+  one. A 404 is a guaranteed rejection. A page bundled in the app beats an external host
+  that can rot.
+- **Restore purchases exists.** A "Restore purchases" action is mandatory (Apple
+  guideline 3.1.1). Its absence is a rejection.
+- **Auto-renew disclosure.** The paywall must state that the subscription
+  auto-renews and how to cancel. Missing disclosure is a rejection.
+- **Entitlement is client-only until proven otherwise.** Note whether entitlement
+  is verified on-device (StoreKit 2 signed transactions) or server-side. Device-only
+  is acceptable at small scale but must be stated, not assumed safe: a localStorage
+  `entitlement_cache` can be hand-written. The cache must be a UI convenience, with
+  the store response as the authority — trace that the app calls `getEntitlement`/
+  `currentEntitlements` and does not treat the cache as final.
+- **The entitlement object must carry the real product and renewal state.** A
+  common Android bug: returning a constant `{active:true, willRenew:true}` after
+  purchase instead of reading the actual `Purchase` (`productId`,
+  `isAutoRenewing`). Then "cancelled, active until period end" never shows and the
+  app can't tell which plan the user holds. Read it from the real transaction.
+- **Purchase must be idempotent against double-tap.** The buy button must disable
+  while a purchase is in flight, and `pending` (Ask-to-Buy, cash payment) is a real
+  state distinct from success and failure.
+- **Products must exist store-side before the paywall works.** If App Store Connect
+  / Play Console has no products yet, the paywall shows "products unavailable". This
+  is expected pre-launch but must be called out as unverified: compiling the billing
+  code is not the same as a real purchase succeeding.
+
 ---
 
 ## 12. Comment–code mismatch
@@ -402,7 +454,95 @@ rg -n 'limit\(|orderBy\(|startAfter\(' --type ts --type js
 - **Composite indexes**: are the `where` + `orderBy` combinations declared in `firestore.indexes.json`? If not, the query fails in production.
 - **Denormalization cost**: counters and totals computed on every read should live in a field maintained with `increment()`.
 - **Storage rules**: are file size and content-type constrained? Without them anyone uploads anything, without limit.
+- **Storage path wildcards must match every filename the code actually writes.** A rule like
+  `match /avatars/{userId}` binds the *entire* path segment to `userId`, so an upload to
+  `avatars/<uid>_thumb` yields `userId == "<uid>_thumb"`, which never equals `request.auth.uid` —
+  the write is denied. Rules have no string split/substring, so a suffix cannot be trimmed inside
+  the rule; either compare explicitly (`fileId == request.auth.uid || fileId == request.auth.uid + '_thumb'`)
+  or restructure the path so the wildcard segment holds the uid alone (`avatars/{userId}/thumb`).
+  Diff every `ref(storage, ...)`/`uploadString` path in the code against the rule patterns —
+  a variant suffix (`_thumb`, `_small`, `@2x`) is the usual mismatch. This failure is silent in
+  the happy path: code that swallows the upload error and falls back to the full-size URL keeps
+  working until the fallback is unavailable, then surfaces as a broken image.
+
+```bash
+# Every storage path the code writes — compare against storage.rules patterns
+rg -n "ref\(storage,\s*[\`'\"]" --type ts --type js
+```
 - **Quota blowout**: is there a budget alarm (App Check + budget alert)?
+
+---
+
+## 13b. Client state vs. persistence drift
+
+Optimistic UI writes a value to memory, a sanitizer strips it on the way to disk, and nobody
+reconciles the two. The app looks correct for the whole session it was created in and loses the
+data on the next launch — so it never shows up in testing, only in user reports weeks later
+("my old data disappeared"). Three distinct bugs share this root; check all three.
+
+```bash
+# 1. Persist-layer filters: what gets dropped on the way to storage?
+rg -n "startsWith\('data:'\)|startsWith\(\"data:\"\)" --type ts --type js
+rg -n 'localStorage\.setItem|JSON\.stringify\(.*state' --type ts --type js
+# 2. Optimistic writes with no success-path reconciliation
+rg -n -A6 '\.catch\(' --type ts --type js | rg -n 'rollback|filter\(x =>|setState'
+# 3. Merge order where a stale local copy can shadow fresh remote data
+rg -n '\[\.\.\..*local.*,\s*\.\.\..*remote|\.filter\(w => !.*Ids\.has' --type ts --type js
+```
+
+- **The persist filter must have a repair path.** Stripping base64/blob payloads before
+  `localStorage` is *correct* — quota is ~5MB and a truncated write corrupts silently. The bug is
+  stripping it and never writing back the durable URL. After the upload resolves, the in-memory
+  record must be updated with the permanent URL. Check the **success** branch of every
+  optimistic write, not just the `.catch` rollback: a function that only handles failure leaves
+  the happy path holding a value that will not survive a reload.
+- **Upload helpers that return `void` are a smell.** If a function uploads a file, computes a
+  download URL, and writes it to the database, it must also *return* that URL. Otherwise the
+  caller has no way to reconcile its optimistic copy, and the drift above is unavoidable by
+  construction. Verify the signature, not just the body.
+- **Local-vs-remote merge must be field-aware, not source-ranked.** `[...local, ...remote.filter(notInLocal)]`
+  hardcodes "local always wins". Once a local record has been through the persist filter it may be
+  *emptier* than the remote one, and it will shadow good data. Merge per field: keep local's fresh
+  edits, but fall back to remote for any field the local copy lost.
+- **Sanitizer coverage must match the field list.** If `photoUrl` is stripped from posts but
+  `avatarUrl` is not, the same class of corruption reaches the user through the avatar. Enumerate
+  every field that can hold a `data:`/blob payload and confirm each one is handled — a partial
+  sanitizer is a bug that looks like a fix.
+
+**Symptom → cause shortcut.** A broken-image icon (`?` placeholder) means the `src` attribute is
+non-empty but unfetchable. That is *not* a "missing image" bug: look for a truncated base64 string
+restored from storage, or a URL whose object was deleted or was never readable. An empty `src`
+renders nothing at all — the two failure modes have different causes and must not be conflated.
+
+---
+
+## 13c. Structured error detail lost across a service boundary
+
+An RPC layer throws a rich error; the client reads one field and discards the rest; the user gets
+"Something went wrong" for five distinct, individually actionable causes. The result is not just a
+poor message — it is an unactionable one, and it also blinds *you* during triage.
+
+```bash
+# Firebase callable / RPC error handling that collapses to a single field
+rg -n 'err\.code \|\| err\.message|error\.code \|\| ' --type ts --type js
+rg -n 'HttpsError\(' functions/ src/ 2>/dev/null
+rg -n "catch \(e[:)]" -A3 --type ts --type js | rg -n 'unknown|generic|common\.error'
+```
+
+- **`code` is a category; `message` is prose; only `details` survives as data.** In Firebase
+  callables, `HttpsError(code, message, details)` reaches the client with `code` always populated
+  (`functions/resource-exhausted`), so `err.code || err.message` **never** evaluates the message —
+  the server's actual reason is unreachable. Put a machine-readable reason in `details` and read
+  `err.details?.reason` first. The same shape appears in gRPC status codes, HTTP problem+json,
+  and any transport that normalizes an error envelope: check which field is preserved verbatim.
+- **Count the server's failure branches, then count the client's messages.** If the server can
+  fail five ways and the UI has two strings, the mapping is lossy by construction. Every branch
+  the user can act on differently deserves its own message.
+- **A dead end is a bug; offer the exit.** When the cause is "you lack X", the correct handling is
+  to route the user to where X is obtained, not to display a refusal. Check that the pre-flight
+  guard and the server's rejection lead to the *same* recovery path — a UI that gates a button on
+  stale local state while the server rejects on fresh state must handle both, or the user hits an
+  error the interface told them was impossible.
 
 ---
 

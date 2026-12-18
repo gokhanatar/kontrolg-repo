@@ -31,7 +31,7 @@ If the tree is dirty, ask the user to commit or stash before any fix phase. Crea
 
 ### Phase 1 — Discovery
 
-**Check for an existing deployment pipeline first.** If `store-deployment/`, `deploy-state.json`, or `APP_CONFIG.yaml` exist, the project already has tooling that verifies listing state against the store API. Say so, and scope this pass to what that tooling cannot do: reading the code and judging whether the app itself complies. Skip field-presence checks entirely — do not duplicate them, and do not contradict a report built from live API data with a guess made from the repo.
+**Check for an existing deployment pipeline first.** If the project already runs a release pipeline that talks to the store APIs (a `fastlane/` directory, a CI store-upload job, or similar), it already has tooling that verifies listing state against the store API. Say so, and scope this pass to what that tooling cannot do: reading the code and judging whether the app itself complies. Skip field-presence checks entirely — do not duplicate them, and do not contradict a report built from live API data with a guess made from the repo.
 
 **Run this pass early — well before the deployment pipeline.** Its blockers are code work: writing an account deletion flow, adding Sign in with Apple, creating a privacy manifest, adding block/report to a UGC surface. Discovering those at submission time costs a release cycle. A pipeline's verification step runs at the end by design; this one belongs at the start.
 
@@ -62,12 +62,13 @@ Read `references/store-rules.md`. Scan in this order — the top entries cause t
 3. iOS privacy manifest and required-reason APIs
 4. Permissions: declared but unused, used but undeclared, missing or generic purpose strings
 5. Minimum functionality — the real risk for webview wrappers
-5b. Completeness and originality — launch crash, "coming soon"/placeholder screens, a feature the reviewer cannot find (2.1); template/reskin similarity across a portfolio (4.3)
+5b. Completeness and originality — launch crash, "coming soon"/placeholder screens, a feature the reviewer cannot find (2.1); template/reskin similarity across a portfolio (4.3) — see `references/store-rules.md` §5
 6. Payments: IAP where required, external payment links, subscription disclosure
 7. User-generated content: moderation, reporting, blocking, EULA
 8. Target API level, SDK minimums, build configuration
 9. Store listing: privacy policy URL, support URL, demo account, screenshots
 10. Children and families policy, if plausibly applicable
+10b. Health and medical information: citations with working links, plus a localized disclaimer (1.4.1) — triggered by content, not by store category
 11. Encryption export compliance
 
 For anything that does not apply, write one line — **"not applicable — why"** — and move on.

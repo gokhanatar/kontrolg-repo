@@ -90,7 +90,7 @@ Both skills gained the gaps that a practitioner checklist surfaced — added onl
 ## [1.4.1] — 2026-08-21
 
 ### Changed
-- **store-preflight now defers to an existing deployment pipeline.** If the project has `store-deployment/`, `deploy-state.json`, or `APP_CONFIG.yaml`, listing field-completeness is already verified against the store API by that tooling, so the pass skips it rather than guessing at it from the repo. What remains is the half an API check cannot do: whether the uploaded values are consistent with what the app actually is — screenshots showing the current build, a description that doesn't promise cut features, an age rating that reflects the UGC and purchase mechanics in the code.
+- **store-preflight now defers to an existing deployment pipeline.** If the project already runs a release pipeline that talks to the store APIs, listing field-completeness is already verified against the store API by that tooling, so the pass skips it rather than guessing at it from the repo. What remains is the half an API check cannot do: whether the uploaded values are consistent with what the app actually is — screenshots showing the current build, a description that doesn't promise cut features, an age rating that reflects the UGC and purchase mechanics in the code.
 - Clarified the intended timing: this pass belongs **early**, before the deployment pipeline runs. Its blockers (account deletion flow, Sign in with Apple, privacy manifest, UGC block/report) are code work, and finding them at submission time costs a release cycle.
 
 ## [1.4.2] — 2026-08-21

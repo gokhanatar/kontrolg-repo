@@ -152,7 +152,7 @@ The fix is product-level, not cosmetic — and this is exactly the case where th
 
 ```bash
 rg -n -i 'stripe|paypal|iyzico|paddle|lemonsqueezy|checkout|payment' src/ | head -20
-rg -n '@capgo/native-purchases|react-native-iap|@iap|purchases' package.json
+rg -n '@capgo/native-purchases|react-native-iap|@revenuecat|purchases' package.json
 rg -n -i 'subscription|premium|upgrade|pro plan' src/ | head -20
 ```
 
@@ -163,6 +163,8 @@ rg -n -i 'subscription|premium|upgrade|pro plan' src/ | head -20
 - **Subscription legal links live in three places, and Apple checks all three (Guideline 3.1.2).** This is one of the most repeated rejections, and developers usually have two of the three. Check each: (1) the paywall itself must show title, length, price, and *tappable* links to the Terms of Use (EULA) and privacy policy; (2) App Store Connect's Privacy Policy field must hold the privacy URL; (3) the Terms of Use link must be in the App Description, or a custom EULA must be entered in App Store Connect's License Agreement field. Using Apple's standard EULA is fine, but then the link belongs in the description — setting the License Agreement field alone does not satisfy it.
 - Receipt validation should happen server-side. Client-only validation is a fraud finding rather than a store one, but it belongs in the report.
 - Free trials must state exactly when billing begins.
+- **Every IAP product must be submitted for review together with the binary (Guideline 2.1(b)).** Apple may respond: *"We are unable to complete the review of the app because one or more of the In-App Purchase products have not been submitted for review."* Creating the products in App Store Connect is not enough; a product left in **Ready to Submit** was never submitted, and review stops before it starts. Two requirements are routinely missed: (1) each product needs an **App Review Screenshot** — without it the product *cannot* be submitted at all; (2) the products must be attached to that version's submission, not merely exist in the account. Verify every product id in the code resolves to a product whose state is `WAITING_FOR_REVIEW`, `IN_REVIEW` or `APPROVED` — never `READY_TO_SUBMIT`. Also confirm code ids match the store ids byte-for-byte; a mismatch ships a paywall that cannot purchase.
+- **Do not declare the Apple Pay (PassKit) entitlement for in-app purchases.** IAP uses StoreKit and needs no payment entitlement. `com.apple.developer.in-app-payments` is for Apple Pay on physical goods and real-world services; declaring it without a PassKit integration triggers Guideline 2.1 (see §8).
 
 ---
 
@@ -200,20 +202,49 @@ rg -n 'billing|com.android.billingclient' android/app/build.gradle 2>/dev/null
 - Version code must exceed the last uploaded build. A duplicate version is a rejected upload, not a rejected review — cheap to catch here.
 - Debug flags, test endpoints, and staging URLs must not be in the release configuration.
 
+### Declared capabilities with no implementation
+
+```bash
+# What the binary claims
+plutil -p ios/App/App/App.entitlements 2>/dev/null
+# What the code actually does
+rg -n 'PassKit|PKPayment|ApplePay' ios/ src/ | head
+rg -n 'HealthKit|HKHealthStore' ios/ src/ | head
+rg -n 'INIntent|SiriKit' ios/ src/ | head
+# After a build, the ground truth:
+# otool -L "<App>.app/<App>" | grep -E 'PassKit|HealthKit|Intents'
+```
+
+Apple may reject with: *"The app binary includes the PassKit framework for implementing Apple Pay, but we were unable to verify any integration of Apple Pay within the app."* (Guideline 2.1 — Information Needed). Review halts and a round trip is lost.
+
+An entitlement is a claim about what the app does. If the code has no matching implementation, the reviewer asks where it is. The usual cause is an entitlement added during setup — or inherited from a template — and never removed. Check each declared capability against real usage: `in-app-payments` (Apple Pay), `healthkit`, `siri`, `associated-domains`, `networking.vpn.api`. The same logic applies to `Info.plist` purpose strings for permissions the code never requests.
+
+The trap worth naming: **StoreKit and PassKit get confused.** Selling digital content means StoreKit, which requires no payment entitlement at all. Apple Pay is for physical goods and services. Adding `in-app-payments` "for purchases" declares a capability the app does not have.
+
+Resolution: delete the entitlement and rebuild — this is the preferred fix, since it removes the claim at the source. If a third-party SDK links the framework and it cannot be removed, say so explicitly in Review Notes, naming the SDK and stating where payments actually go.
+
 ---
 
 ## 9. Store listing
 
-**First, check whether a deployment pipeline already owns this.** If the project has a `store-deployment/` directory, a `deploy-state.json`, or an `APP_CONFIG.yaml`, then field-level completeness (is the metadata uploaded, are all screenshot sizes present, is the age questionnaire filled, are prices set per territory) is already verified against the store API by that pipeline, with its own report. Do not re-check field presence — you cannot see the store account from the repo anyway, and duplicating it produces a worse answer than the API check.
+**First, check whether a deployment pipeline already owns this.** If the project already runs a release pipeline that talks to the store APIs (a `fastlane/` directory, a CI store-upload job, or similar), then field-level completeness (is the metadata uploaded, are all screenshot sizes present, is the age questionnaire filled, are prices set per territory) is already verified against the store API by that pipeline, with its own report. Do not re-check field presence — you cannot see the store account from the repo anyway, and duplicating it produces a worse answer than the API check.
 
 ```bash
-ls store-deployment/ APP_CONFIG.yaml deploy-state.json 2>/dev/null
+ls fastlane/ .github/workflows/ 2>/dev/null
 ```
 
 What stays yours in either case is the part an API check cannot judge: **whether the value that was uploaded is consistent with what the app actually is.** A field can be filled and still be a rejection.
 
 - **Screenshots must show the actual current app.** A pipeline confirms the 6.9" set exists; it cannot tell that those frames are from an older build, are marketing mockups, or show a feature that was cut. Compare against what the code renders.
 - **No other companies' brands or trademarks** in the name, subtitle, description, or keywords — including "for X", "like X", or a competitor's name used for search traffic, and logos visible inside screenshots.
+- **No cross-platform references in App Store metadata (Guideline 2.3.10).** Apple may respond: *"The app or metadata includes information about third-party platforms that may not be relevant for App Store users... Revise the app's description to remove Android references."* The usual cause is one description written once and shipped to both stores, producing a line as innocuous as "optimized for iOS and Android". Remove the other platform, keep the sentence: "optimized for iOS". The rule runs one way per store — strip iOS/App Store mentions from the Play listing by the same logic. Scan **every localization**, not just English: the word sits inside non-Latin text (`iOSとAndroid向けに`, `iOS 및 Android에`, `لنظامي iOS وAndroid`) and a language-by-language eyeball misses it.
+
+```bash
+grep -ril -E 'android|google play|play store|huawei|galaxy store' \
+  fastlane/metadata/ metadata/ src/i18n/ 2>/dev/null
+```
+
+  Screenshots count as metadata too: an Android device frame or Material-styled UI in an App Store screenshot is the same finding.
 - **Do not promise what the build does not do.** A description mentioning a feature not in this binary is misleading even if it ships next month. Read the description against the actual routes and features in the code.
 - **Age rating must match the content.** The questionnaire being answered is not the same as it being answered correctly. If the code has chat, user profiles, UGC, or purchase mechanics, check the rating reflects them. An 18+ social app rated 4+ is both a rejection and a regulatory problem.
 - **A working demo account**, if content sits behind a login — including a second-factor workaround and a note for region-locked content. The reviewer being unable to get in is the most common avoidable delay.
@@ -227,6 +258,39 @@ If children could plausibly use the app, or it is declared child-directed, an ex
 Check for: no behavioral advertising, no advertising identifier collection, certified ad SDKs only, no external links or purchases outside a parental gate, age screening where appropriate, and a privacy policy addressing children's data.
 
 Misdeclaring a child-directed app is one of the few store issues that carries regulatory consequences beyond a rejection. If the audience is ambiguous, say so and recommend the user resolve it deliberately rather than defaulting.
+
+---
+
+## 10b. Health and medical information — citations are mandatory
+
+```bash
+# Does this app show health information at all?
+rg -n -i 'bmr|tdee|\bbmi\b|calorie|macro|nutrient|hormone|vitamin|dosage|heart.?rate|blood.?(pressure|sugar|glucose)|spo2|cycle|fertility|symptom' src/ | head -20
+# Are there citations, and are they linked?
+rg -n 'doi\.org|pubmed\.ncbi|iris\.who\.int' src/ | head -20
+# Is there a disclaimer, and is it localized?
+rg -n -i 'medical advice|not a substitute|consult (a|your) (physician|doctor)' src/i18n/ src/ | head
+```
+
+A health app without sources may be rejected with: *"The app includes medical information but does not include citations for the medical information. All apps with medical and health information should include citations to ensure users are provided accurate information."* (Guideline 1.4.1 — Safety, Physical Harm).
+
+**Scope is set by content, not by store category.** An app listed under Productivity still falls under this rule if it computes a calorie target. Treat the rule as active whenever the app shows: BMR/TDEE/BMI/body-fat figures, calorie or macro targets, diet or weight-change advice, exercise prescriptions, hormone/sleep/circadian interpretation, supplement recommendations, cycle or fertility tracking, or any reading of heart rate, blood pressure, glucose or SpO2. Anything phrased as "eat this / avoid that / sleep this long" counts.
+
+Three things are required, and all three are checked:
+
+- **A citation for each medical claim or formula.** Which study does the BMR equation come from? Which guideline backs the exercise prescription? Naming the source in text is not sufficient — Apple asks for "links to those sources," so the citation must be tappable.
+- **Links that are permanent and academic.** Prefer `https://doi.org/<doi>`; `https://pubmed.ncbi.nlm.nih.gov/<PMID>/` is good and free to read; official institutional pages (WHO IRIS, EFSA, ACSM, NIH, CDC) are fine for guidelines and reports. Blogs, wikis, news articles and the developer's own "sources" page are not primary sources.
+- **A medical disclaimer** stating the content is not medical advice, visible on every screen that presents health information, and pulled from the localization files rather than hardcoded.
+
+**Where this usually fails is placement.** The citations exist, but they live on a separate About or Info page while the numbers appear elsewhere. Apple's wording is "easy for the user to find" — the source has to be reachable from the screen showing the claim, typically through an (i) affordance next to the metric.
+
+### Verify the citations themselves — a wrong link is worse than none
+
+Generated or copied reference lists often contain a wrong journal, a wrong year, or a paper that does not exist. A reviewer who taps a DOI and lands on an unrelated paper reads that as inaccurate medical information, which is a worse finding than a missing link.
+
+Resolve every DOI through `https://api.crossref.org/works/<doi>` and confirm the returned title, authors, journal and year match the citation; confirm PMIDs through `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id=<PMID>&retmode=json`. If a citation cannot be verified, it must be replaced or removed — never shipped with a guessed link. Note that `doi.org` returns 403 to command-line clients for some publishers; that is bot protection, not a dead link, so judge resolution by the Crossref lookup rather than the HTTP status.
+
+Finally, state in Review Notes where the citations are, naming the exact path. A reviewer who cannot find them asks again, and that costs a review cycle.
 
 ---
 
