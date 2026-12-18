@@ -1,0 +1,5 @@
+{
+  "name": "fixture-good",
+  "scripts": { "build": "tsc" },
+  "dependencies": {}
+}
