@@ -10,6 +10,7 @@ import { reviewExternalPaymentAndRatings } from './review-external-payment-and-r
 import { storeTrademarks } from './store-trademarks.js';
 import { i18nPermissionStrings } from './i18n-permission-strings.js';
 import { releaseWhatsNew } from './release-whats-new.js';
+import { iosWidgetConfig } from './ios-widget-config.js';
 
 /** Registry. Order is report order: highest-stakes areas first. */
 export const ALL_RULES: Rule[] = [
@@ -24,4 +25,5 @@ export const ALL_RULES: Rule[] = [
   storeTrademarks,
   i18nPermissionStrings,
   releaseWhatsNew,
+  iosWidgetConfig,
 ];
