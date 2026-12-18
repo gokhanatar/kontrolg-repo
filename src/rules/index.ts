@@ -6,6 +6,7 @@ import { securityBackendHardening } from './security-backend-hardening.js';
 import { reviewHiddenFeatures } from './review-hidden-features.js';
 import { reviewUgcSafeguards } from './review-ugc-safeguards.js';
 import { reviewPermissionDeniedPath } from './review-permission-denied-path.js';
+import { reviewExternalPaymentAndRatings } from './review-external-payment-and-ratings.js';
 
 /** Registry. Order is report order: highest-stakes areas first. */
 export const ALL_RULES: Rule[] = [
@@ -15,5 +16,6 @@ export const ALL_RULES: Rule[] = [
   reviewHiddenFeatures,
   reviewUgcSafeguards,
   reviewPermissionDeniedPath,
+  reviewExternalPaymentAndRatings,
   noRemoteAssets,
 ];
