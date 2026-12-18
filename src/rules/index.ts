@@ -4,6 +4,7 @@ import { iapSubscriptionLogic } from './iap-subscription-logic.js';
 import { noRemoteAssets } from './no-remote-assets.js';
 import { securityBackendHardening } from './security-backend-hardening.js';
 import { reviewHiddenFeatures } from './review-hidden-features.js';
+import { reviewUgcSafeguards } from './review-ugc-safeguards.js';
 
 /** Registry. Order is report order: highest-stakes areas first. */
 export const ALL_RULES: Rule[] = [
@@ -11,5 +12,6 @@ export const ALL_RULES: Rule[] = [
   iapSubscriptionLogic,
   securityBackendHardening,
   reviewHiddenFeatures,
+  reviewUgcSafeguards,
   noRemoteAssets,
 ];
