@@ -1,0 +1,11 @@
+{
+  "whatsNew": {
+    "title": "What's new",
+    "items": {
+      "dark": {
+        "title": "Dark mode",
+        "body": "Easier on the eyes."
+      }
+    }
+  }
+}

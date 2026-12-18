@@ -129,7 +129,33 @@ rg -n '\.map\(' src/ -A2 | rg -n 'onClick=\{\(\)' # new function per render
 rg -n 'createContext' src/
 ```
 
-- **Long lists:** 100+ items rendered means virtualization (`react-window`, `@tanstack/react-virtual`). The number-one cause of scroll stutter.
+- **Long lists — render the whole thing at once = the #1 stutter.** A `data.map()`
+  over a full array with no windowing or paging mounts every row. Measure it: a
+  grid of a few thousand rows can mount tens of thousands of DOM nodes and take well
+  over a second to render under CPU throttling; paging to a few dozen rows cuts both. Two ways to fix,
+  both valid: virtualization (`react-window`, `@tanstack/react-virtual`) or
+  incremental paging (`slice(0, visible)` + IntersectionObserver sentinel that grows
+  `visible`). Paging is simpler and keeps scroll position; virtualization wins for
+  tens of thousands of rows.
+  - **Infinite-scroll's silent failure: the observer's root.** When the app scrolls
+    a custom container (`#root`, `.app-main` with `overflow-y:auto`) rather than the
+    document, an `IntersectionObserver` with the default `root: null` watches the
+    viewport and **never fires** — the sentinel sits far below a viewport that isn't
+    the thing scrolling, so the list freezes at the first page. Find the real
+    scroller (`getComputedStyle(el).overflowY` = auto/scroll and
+    `scrollHeight > clientHeight`) and pass it as `root`. Test it: scroll and assert
+    the row count actually grows.
+  - **Reset paging in render, not an effect.** When a filter/search changes, reset
+    `visible` by comparing a derived key during render (the "adjust state while
+    rendering" pattern), not in a `useEffect` — a setState-in-effect triggers a
+    cascading re-render and trips lint.
+- **Per-row quadratic lookups.** `list.map(x => arr.findIndex(y => y.id === x.id))`
+  is O(n²) — for 2,000 rows, ~4M comparisons on first render. Build an
+  `id→index` Map once at module scope and read O(1) inside the row.
+- **Repeated work per row.** Calling the same pure helper (image URL resolver, date
+  formatter) two or three times per row multiplies with row count. Compute it once
+  per row and reuse. `rg -n '\.map\(' src/ -A15 | rg -c 'someHelper\('` to spot the
+  same call repeated inside one row.
 - **`key={index}`:** unnecessary re-renders and state mix-ups when the list changes.
 - **Overly broad context:** a frequently changing value in a single context re-renders every consumer. Split frequent from infrequent.
 - **Expensive computation in render:** filtering, sorting, or `JSON.parse` in the render body → `useMemo`.

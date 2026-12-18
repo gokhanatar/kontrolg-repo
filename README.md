@@ -1,219 +1,203 @@
-# kontrolg
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="kontrolg — pre-ship checks for mobile apps" width="100%">
+</p>
 
-**Autonomous pre-ship checks for Claude Code.** Two skills that read your codebase and tell you what will actually bite you: `kontrolg` for a technical audit, `store-preflight` for App Store and Play rejection risk.
+<p align="center">
+  <a href="https://github.com/gokhanatar/kontrolg-repo/actions/workflows/ci.yml"><img src="https://github.com/gokhanatar/kontrolg-repo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="docs/assets/badge-license.svg" alt="License: MIT">
+  <img src="docs/assets/badge-node.svg" alt="Node >= 20">
+  <img src="docs/assets/badge-deps.svg" alt="Runtime dependencies: 0">
+  <img src="docs/assets/badge-network.svg" alt="Network access: none">
+</p>
 
-**`/kontrolg` — an autonomous audit pass.** Type `/kontrolg` in a project and it scans the codebase, decides for itself what actually matters, writes a prioritized report with file-and-line evidence, and — once you approve — fixes it. Its judgment is stack-independent; its automated detection is sharpest on JavaScript / TypeScript, Postgres/Supabase, and Firebase (where it was field-tested) and applied by hand elsewhere.
+**kontrolg finds the defects that get a mobile build rejected or shipped broken — before a reviewer or a user does.** Every finding points at a file and a line, says what breaks in production, and gives one concrete fix.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Claude Code](https://img.shields.io/badge/Claude%20Code-skill-8A63D2.svg)](https://docs.claude.com/en/docs/claude-code/skills)
+It has two halves that work together:
+
+| | What it is | When it shines |
+|---|---|---|
+| **`kontrolg scan`** | A deterministic, offline, read-only rule engine (TypeScript, zero runtime dependencies). Same input, same answer, every run. | CI, pre-commit, pull requests, GitHub code scanning |
+| **`/kontrolg`, `/store-preflight`** | [Claude Code](https://docs.claude.com/en/docs/claude-code) skills that audit a codebase with judgment: security, data layer, performance, store policy. | The questions a pattern cannot answer — "is this RLS policy actually safe?" |
+
+Each rule targets a class of defect that reaches store reviewers and users again and again, and every rule ships with fixtures that prove each detection branch (see [Quality](#quality)).
+
+<p align="center">
+  <img src="docs/assets/scan.svg" alt="kontrolg scanning the demo app: hidden unlock flag, geolocation without timeout, Apple product name in the subtitle, remote logo, dialog without a portal" width="100%">
+</p>
+
+<sub>Generated from a real run against [`examples/demo-app`](examples/demo-app) by [`scripts/terminal-svg.mjs`](scripts/terminal-svg.mjs) — not drawn by hand.</sub>
 
 ---
 
-## The problem
+## Contents
 
-You ask an AI to "review my code for security issues" and get back a wall of generic advice: *add rate limiting, consider caching, implement proper error handling*. None of it points at a line in your repo. Half of it doesn't apply. The parts that do apply are buried next to suggestions to adopt Kubernetes for your 200-user side project.
+- [Quick start](#quick-start) · [Rules](#rules) · [How it works](#how-it-works) · [Design principles](#design-principles)
+- [Configuration](#configuration) · [Output and exit codes](#output-and-exit-codes) · [GitHub Action](#github-action)
+- [The Claude Code skills](#the-claude-code-skills) · [Quality](#quality) · [Roadmap](#roadmap) · [Contributing](#contributing)
 
-`kontrolg` is a Claude Code skill built to fix that. It is opinionated about three things:
-
-1. **Evidence or it doesn't ship.** Every finding carries `path/file.ts:42` or a concrete absence. "Security should be improved" is banned by the skill's own rules.
-2. **Absence is harder to prove than presence.** A grep for `Sentry` returning nothing does *not* mean there's no error tracking — the project may have rolled its own. The skill is required to run a second, broader search and open the file before claiming anything is missing. This rule exists because an early version got it wrong.
-3. **Over-engineering is a finding too.** The report has a mandatory "do not do this now" section. Suggesting sharding to a solo developer is a failure, not thoroughness.
-
----
-
-## Install
+## Quick start
 
 ```bash
-git clone https://github.com/gokhanatar/kontrolg.git
-cd kontrolg && ./install.sh
+git clone https://github.com/gokhanatar/kontrolg-repo.git
+cd kontrolg-repo
+npm ci && npm run build
+
+node dist/cli.js scan examples/demo-app     # see it fail on purpose
+node dist/cli.js scan ../your-app           # then point it at your project
 ```
 
-That copies both skills to `~/.claude/skills/` and both slash commands to `~/.claude/commands/` — global, so they work in every project. Open a new Claude Code session and you're done.
+```text
+kontrolg scan [dir] [--format text|json|sarif] [--output file] [--only ids]
+              [--platform ios|android] [--fail-on error|warning|note]
+              [--run-tests] [--verbose]
+kontrolg rules
+```
 
-Prefer to do it by hand:
+`--only` takes rule ids or whole areas: `--only iap,review/hidden-features`.
+
+## Rules
+
+14 rules across 9 areas. Each links to a page with what it catches, why it matters, a bad/good example, how to fix it, how to suppress it, and **what it cannot see**.
+
+| Rule | Severity | Catches | Reference |
+|---|---|---|---|
+| [`review/hidden-features`](docs/rules/review-hidden-features.md) | error | Environment-variable unlocks, review-detection branches, staff-granted premium, obfuscated bundles, remote app URLs, debug menus | App Store 2.5.2, 2.5.19, 3.1.1, 5.6 |
+| [`review/ugc-safeguards`](docs/rules/review-ugc-safeguards.md) | error | User content, AI generation or anonymous chat without report, block, filter, contact and terms | App Store 1.2 |
+| [`review/permission-denied-path`](docs/rules/review-permission-denied-path.md) | warning | Permission requests that never settle when the user says no (infinite spinners) | App Store 5.1.1, 5.1.5, 2.1 |
+| [`review/external-payment-and-ratings`](docs/rules/review-external-payment-and-ratings.md) | warning | Web checkout links for digital goods, rating prompts gated on sentiment | App Store 3.1.1(a), 3.1.3, 5.6.1 · Play In-App Review |
+| [`store/trademarks`](docs/rules/store-trademarks.md) | error | 108 third-party marks (with digit tricks and non-Latin spellings), lookalike suffixes, other-platform names, Apple product names in name/subtitle/keywords | App Store 2.3.7, 2.3.10, 4.1, 5.2.1, 5.2.5 · Play metadata policy |
+| [`iap/refund-revocation`](docs/rules/iap-refund-revocation.md) | error | Refunded purchases that keep granting access: no revocation listener, unfiltered purchase history, no re-check on resume, no tests proving it | App Store 3.1.1 · Play Payments |
+| [`iap/subscription-logic`](docs/rules/iap-subscription-logic.md) | warning | Trial claims without an eligibility check, restore that trusts the first result, offer pages shown to subscribers | App Store 3.1.2 |
+| [`security/backend-hardening`](docs/rules/security-backend-hardening.md) | error | Open or test-mode Firestore/Storage rules, uncapped Cloud Functions, missing App Check, no rate limiting, no rules tests | OWASP A01:2021 · API4:2023 |
+| [`i18n/permission-strings`](docs/rules/i18n-permission-strings.md) | error | Missing, too-short or wrong-language permission purpose strings for any shipped locale | App Store 4.0, 5.1.1 |
+| [`assets/no-remote-assets`](docs/rules/assets-no-remote-assets.md) | error | Images, fonts and media loaded from the network instead of the bundle | App Store 2.1, 4.2 |
+| [`layout/safe-area`](docs/rules/layout-safe-area.md) | error | Content under the status bar or home indicator, missing `viewport-fit=cover`, undefined safe-area utilities | Apple HIG · Android 15 edge-to-edge |
+| [`layout/sheet-focus`](docs/rules/layout-sheet-focus.md) | error | Dialogs without a portal, focus effects that steal input on every render, dialogs with no way out | WAI-ARIA dialog pattern · App Store 2.1 |
+| [`ios/widget-config`](docs/rules/ios-widget-config.md) | error | WidgetKit extensions that do not share an App Group with the app, or never get reloaded | Apple App Groups · WidgetCenter |
+| [`release/whats-new`](docs/rules/release-whats-new.md) | warning | Updates without an in-app "What's new" screen, version constants out of sync with the native projects | App Store 2.1 |
+
+Detection is tuned to TypeScript/JavaScript (React, Vite, Capacitor), Swift, Firebase and Android resources — the stacks it was built on. Other stacks are on the [roadmap](ROADMAP.md), each landing with fixtures rather than untested patterns.
+
+## How it works
+
+```text
+            ┌──────────────┐     ┌────────────────────┐     ┌──────────────────┐
+ project ──▶│ ProjectContext│──▶ │ rules (pure checks) │──▶ │ runner            │──▶ text · JSON · SARIF
+ on disk    │ cached reads, │     │ applies() → reason  │     │ config, severity, │    exit code 0/1/2/3
+            │ root-confined │     │ check()   → findings│     │ suppressions      │
+            └──────────────┘     └────────────────────┘     └──────────────────┘
+```
+
+- **[`src/context.ts`](src/context.ts)** — the only way a rule touches the disk: cached reads, vendor directories skipped, symlinks that leave the project root refused, a 2 MB per-file cap. Side effects (running the project's own tests) are injected, and only when the user passes `--run-tests`.
+- **[`src/rules/`](src/rules/)** — one file per rule, each a `Rule` object: metadata (id, severity, guideline references, rationale), `applies()` and `check()`. Shared parsers (plist, strings files, IAP sources, trademark normalisation) live in `src/rules/_shared/`.
+- **[`src/runner.ts`](src/runner.ts)** — runs the rules, applies `.kontrolg.json`, and turns results into one exit code.
+- **[`src/report/`](src/report/)** — text for people, JSON for scripts, SARIF 2.1.0 for GitHub code scanning.
+
+## Design principles
+
+1. **Evidence or it doesn't ship.** A finding without a file and line (or a concrete, named absence) is not a finding.
+2. **Skipped is not passed. Crashed is not passed.** A rule that does not apply says why. A rule that throws makes the run fail with exit 1 — an incomplete scan never prints PASS.
+3. **Offline and read-only.** A scan makes no network calls and writes nothing into the project. A linter that needs credentials is a linter people stop running.
+4. **Suppressions carry a reason.** At least 20 characters, enforced. The reason travels into SARIF, so the justification is visible where the finding would have been.
+5. **Patterns are data.** Large detection sets (review rules, trademarks, permission markers) live in typed data modules, separate from the engine, so they can be reviewed and extended without touching the runner.
+6. **Every detection branch has a failing fixture.** Each rule ships `bad` and `good` synthetic projects; break the code and a test goes red.
+7. **Say what you cannot see.** Every rule page ends with a *Limits* section.
+
+## Configuration
+
+Optional `.kontrolg.json` in the project root:
+
+```json
+{
+  "rules": {
+    "release/whats-new": "off",
+    "review/permission-denied-path": "error"
+  },
+  "suppress": [
+    {
+      "rule": "assets/no-remote-assets",
+      "path": "src/marketing/**",
+      "reason": "Marketing pages open in the system browser, not inside the app"
+    }
+  ],
+  "trademarks": { "block": ["Acme Quest"] }
+}
+```
+
+A suppression without a real reason is a configuration error, not a warning.
+
+## Output and exit codes
+
+| Exit | Meaning |
+|---|---|
+| `0` | No findings at or above `--fail-on` |
+| `2` | Findings at or above `--fail-on` (default `error`) |
+| `1` | A rule crashed, or the input was invalid — the scan is incomplete |
+| `3` | No rule applies to this directory |
+
+The last line of text output is always a single `RESULT:` verdict, and scanned content is sanitised so it cannot print a fake one. `NO_COLOR` and `FORCE_COLOR` are honoured.
+
+## GitHub Action
+
+```yaml
+# .github/workflows/kontrolg.yml
+on: [pull_request]
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  kontrolg:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: gokhanatar/kontrolg-repo@main
+        with:
+          fail-on: error
+```
+
+Findings appear inline on the pull request through GitHub code scanning, with each rule's rationale and help page attached.
+
+## The Claude Code skills
+
+The engine answers "is this pattern present?". The skills answer the questions a pattern cannot.
+
+**`/kontrolg`** runs an autonomous audit pass: it detects the stack, scans 13 categories (secrets and trust boundaries, RLS *policy logic* rather than presence, race conditions, money and time arithmetic, performance with a measured baseline, observability, store compliance), writes a prioritised `KONTROLG-REPORT.md` with file-and-line evidence and a mandatory **"do not do this now"** section, then fixes what you approve — one commit per fix, build and tests after each. It stops and asks before deploying, migrating schemas, adding dependencies, touching auth, or deleting anything.
+
+**`/store-preflight`** answers one question — *would a reviewer reject this build, and why?* — separating hard blockers (account deletion, privacy manifest, permission strings, Sign in with Apple, UGC safeguards) from reviewer-dependent risk such as minimum functionality for wrapper apps.
 
 ```bash
-mkdir -p ~/.claude/skills ~/.claude/commands
-cp -r skills/* ~/.claude/skills/
-cp commands/* ~/.claude/commands/
+./install.sh          # copies skills/ and commands/ into ~/.claude/
 ```
 
-**Project-scoped instead of global?** Copy into `.claude/skills/` and `.claude/commands/` inside the repo and commit them, so your whole team gets it.
+Then type `/kontrolg` or `/store-preflight` in any project, or just ask *"is this production ready?"*.
 
----
+Two rules shaped the skills more than any other:
 
-## Use
+- **Absence is harder to prove than presence.** An early version reported "no error tracking" from an empty grep for `Sentry`; the project had a hand-rolled reporter. The skill must now search a second, broader way and open the file before claiming something is missing — and withdrawing a false finding counts as a success.
+- **Comment–code mismatch is the highest-yield check.** When a comment says a safeguard exists, verify the code. `// limit added` survives the refactor that deleted the limit.
 
-```
-/kontrolg                 # full audit pass
-/kontrolg security        # one category
-/kontrolg performance
+## Quality
 
-/store-preflight          # submission readiness check
-/store-preflight ios      # one platform
-```
+Measured on this commit, not estimated:
 
-Or just say it in plain language — *"audit this project"*, *"is this production ready?"*, *"find and fix the gaps"* — and the skill triggers on its own.
+| | |
+|---|---|
+| Rules | 14, each with `bad` and `good` fixtures and a docs page |
+| Tests | 97 passing (Vitest), 14 fixture sets, 192 fixture files |
+| Coverage | 94% statements · 88% branches · 99% functions |
+| Speed | ~0.1 s for the demo app on a laptop |
+| Supply chain | 0 runtime dependencies; dev-only TypeScript, Vitest, `@types/node` |
 
-### What happens
+Every commit carries a `Verified:` line naming what was actually run. A leak gate ([`scripts/leak-check.mjs`](scripts/leak-check.mjs)) runs in CI and before every push.
 
-```
-Phase 0  Preflight    git clean? → branch kontrolg/<date>
-Phase 1  Discovery    detect stack, data layer, auth, payments, maturity
-Phase 2  Scan         13 categories, stack-specific patterns
-Phase 3  Report       KONTROLG-REPORT.md, P0/P1/P2 + "don't do this"
-         ── your approval: everything / P0 only / pick ──
-Phase 4  Remediate    one fix per commit, build + tests after each
-Phase 5  Close out    what shipped, what's unverified, what's left for you
-```
+## Roadmap
 
-It stops and asks before: deploying to live infrastructure, schema migrations, adding a dependency, refactors touching 5+ files, changing auth behavior, deletions. Everything else it just does.
-
----
-
-## What it looks for
-
-The **principles** below are stack-independent — an ownership check on an ID lookup, money that is never a float, a read-modify-write that loses data under concurrency, all hold in any language. The **detection commands** that find them are tuned to JavaScript / TypeScript (React, Vite, Node, Capacitor) plus Postgres/Supabase and Firebase, because that is where the skill was built and field-tested. On another stack, kontrolg applies the same checklist by reading for the same shape of mistake by hand, and says so in the report rather than pretending a JS-shaped search covered a Python repo. ([Detection rules for other stacks](CONTRIBUTING.md) are the single most useful contribution.)
-
-<table>
-<tr><td width="50%" valign="top">
-
-**Security & authorization**
-- Secret leakage (including git history, and `VITE_`/`NEXT_PUBLIC_` keys that ship to the client)
-- BOLA/IDOR — the number-one real API flaw
-- Trust boundary — what's enforced only on the client (prices, entitlement, credit spend, access) that must be server-authoritative
-- RLS **policy logic**, not just presence — `using` vs `with check`, verb asymmetry (strict insert / loose update), helper-function trust, `SECURITY DEFINER` exposure
-- Cross-policy and cross-table reach, column-level exposure, self-escalation (`role`/`tier`/`is_admin`)
-- Defense in depth — flags where RLS is the *sole* lock, and service-role paths that bypass it
-- Role-isolation **test generation** — proves the boundary holds instead of asserting it
-- Mass assignment, injection, file upload handling
-- Auth: token storage, rotation, brute-force protection
-
-**Data layer & consistency**
-- Missing indexes, N+1, unbounded queries
-- Migration discipline, transactions, isolation
-- Race conditions and read-modify-write — the interleaving bugs where inventory and payment logic breaks
-- Time/money arithmetic — timezone/DST drift, float money, rounding order, client-supplied time
-- Money stored as float, dates without timezones
-- Offset vs. cursor pagination
-
-</td><td width="50%" valign="top">
-
-**Performance**
-- A measurement protocol and a budget table — no number, no finding
-- Bottleneck classification: CPU-bound vs. I/O-bound vs. render-bound
-- Cold start, bundle weight, request waterfalls
-- Cache layer selection and invalidation
-- Memory leaks from uncleaned listeners
-
-**Everything else**
-- Idempotency, webhook signature verification
-- Dependencies & supply chain — lockfile, reachable advisories, install scripts (ranked, not a wall of upgrades)
-- Business-logic invariants — checks your `INVARIANTS.md` rules against the code, closing the gap pattern-scanning can't
-- Observability, correlation IDs, error boundaries
-- Store compliance, GDPR, account deletion
-- Firebase-specific: security rules, unbounded `onSnapshot`, read-cost blowouts
-
-</td></tr>
-</table>
-
-Plus the pattern that turned out to be the highest-yield of all:
-
-> **Comment–code mismatch.** When a comment claims a safeguard exists, verify the safeguard is in the code. `// limit added` survives the refactor that deleted the limit. In one real pass this found an unbounded realtime listener on a chat collection that everyone believed was capped — a live billing hazard nobody suspected, precisely *because* the comment said it was handled.
-
----
-
-## Example output
-
-<details>
-<summary><b>What an excerpt looks like</b> (illustrative — a Capacitor + Firebase app)</summary>
-
-```markdown
-## P1 — Before the next release
-
-### 2. Unbounded realtime listener on the chat collection (cost + memory)
-- **Where:** `src/services/chat.ts:212-217`
-- **Problem:** Subscribes to ALL of a user's threads with no `limit()`. A heavy
-  user (100+ threads) re-reads the whole list on every message update.
-- **Why it matters:** Firestore realtime cost is a function of documents read,
-  so this grows the bill and client memory together. Chat is the riskiest
-  collection type for this.
-- **Evidence:** `rg -n 'onSnapshot' src/services/chat.ts` — no `limit()` on the query
-- **Fix:** Add `limit(50)` on the existing `updatedAt desc` order, plus a
-  "load more". Old threads are opened rarely.
-- **Effort:** S-M
-
-## Unnecessary — do not do this now
-- Kubernetes/microservices/CQRS/Redis — solo developer on serverless Firebase.
-- CI pipeline — useful, but below P2 at this scale; tests run locally.
-- A dependency flagged as unused — verified actually unused. Harmless, not urgent.
-```
-
-Two things this illustrates: the listener finding carries an **Evidence** line the reader can run themselves, and the "unnecessary" section is doing as much work as the findings — a report that only ever adds is a report you learn to distrust. A real pass on a bundle-heavy app might also, for instance, cut an eagerly-imported multi-language i18n payload down by an order of magnitude for the startup bundle — but only with the before/after numbers measured, never estimated.
-
-</details>
-
----
-
-## store-preflight
-
-A rejection costs one to three days, and almost all of them come from the same short list of causes — most of which are visible in the repo before you ever hit submit. `/store-preflight` answers one question: **would a reviewer reject this build, and why?**
-
-It separates hard blockers from reviewer-dependent risk, because marking everything critical trains you to ignore the report. What it looks for:
-
-- **Account deletion** — required by both stores for any app with accounts, and the single highest-frequency blocker. A string match isn't enough; the flow has to be reachable, delete server-side data, and not just open an email composer.
-- **Declarations vs. code** — the most common silent failure is an App Privacy or Data Safety form that doesn't match what an analytics or ads SDK actually collects. The code is the source of truth; the form is what gets you rejected.
-- **iOS privacy manifest** and required-reason APIs — validated at upload, so a gap here fails before a human ever looks at the build.
-- **Permissions** — declared-but-unused (common when a plugin injects them), used-but-undeclared, and purpose strings too generic to pass 5.1.1.
-- **Minimum functionality** — the real 4.2 risk for Capacitor and wrapper apps. If everything works identically in mobile Safari, the reviewer asks why it's an app.
-- Payments and IAP rules, UGC requirements (report, block, contact, EULA), target API levels, listing gaps, families policy, encryption compliance.
-
-It won't fill in a compliance form for you, and it won't help make a non-compliant app *look* compliant — if the app violates a policy, it says so plainly.
-
----
-
-## Design notes
-
-**Why the skill is allowed to be wrong out loud.** The verification protocol in [`audit-rules.md`](skills/kontrolg/references/audit-rules.md) exists because an early version claimed a project had no error tracking, based on a grep for `Sentry|captureException`. The project had a complete hand-rolled error reporter. The skill now treats *withdrawing a false finding as a success*, and refuses to install something the user asked for until it has verified it's actually missing.
-
-**Why deploying is a separate decision.** Writing code and shipping it to production are two different acts. An earlier version deployed cloud functions during an audit pass because "deploy" wasn't on the ask-first list. It is now, along with a mandatory "unverified live changes" section in the report.
-
-**Why performance works differently from security.** Security findings are binary — RLS is on or off. Performance findings are not, so the skill has to take a baseline, compare against a budget table, and write a before/after row for every fix. An unmeasured change gets filed under "code cleanup", not "performance fix". If the number got worse, it reverts.
-
----
-
-## Repo layout
-
-```
-skills/
-  kontrolg/
-    SKILL.md                      the 5-phase flow and core principles
-    references/
-      audit-rules.md              13 categories of concrete grep patterns
-      performance-audit.md        measurement protocol + budget table
-      concept-checklist.md        ~350 concepts + symptom→concept map
-  store-preflight/
-    SKILL.md                      submission readiness flow
-    references/
-      store-rules.md              per-platform policy detection patterns
-commands/                         the slash commands
-install.sh
-```
-
-The references load only when the relevant phase needs them, so a session that never reaches the performance category never pays for that file's context.
-
----
+Benchmark suite with precision/recall per rule, baseline mode for adopting the tool on an existing codebase, Android manifest rules, iOS privacy-manifest coverage, React Native and Flutter. Details in [ROADMAP.md](ROADMAP.md).
 
 ## Contributing
 
-The detection commands are tuned to JavaScript / TypeScript (React, Vite, Node, Capacitor) plus Postgres/Supabase and Firebase, because that is what they were built and field-tested on. The *principles* behind them are stack-independent, so the skill still audits other stacks by hand — but the automated matching is only reliable where it was tested. **Detection rules for other stacks are the most valuable thing you can contribute** — Django, Rails, Go, .NET, Next.js server actions, React Native, Flutter. That is also how the skill earns the right to claim it supports them: by someone actually running it there, not by shipping untested patterns.
-
-Store policies move, and `store-preflight` deliberately points at official pages instead of hardcoding thresholds. If you spot a rule that has changed, that is a valuable issue.
-
-False positives are the second most valuable. If a pattern fires on correct code, open an issue with the snippet; narrowing a rule improves the whole tool. See [CONTRIBUTING.md](CONTRIBUTING.md).
+New rules, detection for other stacks and false-positive reports are the most valuable contributions. [CONTRIBUTING.md](CONTRIBUTING.md) walks through adding a rule end to end.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
-
-Not affiliated with Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic, PBC.
+MIT — see [LICENSE](LICENSE). Not affiliated with Apple, Google or Anthropic. App Store, Google Play and Claude Code are trademarks of their respective owners.

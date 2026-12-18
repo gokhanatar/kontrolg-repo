@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx vitest run --coverage
+      - run: npm run build
+      - name: CLI smoke test (bad fixture must fail, good fixture must pass)
+        run: |
+          set +e
+          node dist/cli.js scan test/fixtures/no-remote-assets/bad --only assets; code=$?
+          [ "$code" -eq 2 ] || { echo "expected exit 2, got $code"; exit 1; }
+          node dist/cli.js scan test/fixtures/no-remote-assets/good --only assets || exit 1
+          node dist/cli.js scan examples/demo-app >/dev/null; code=$?
+          [ "$code" -eq 2 ] || { echo "demo app: expected exit 2, got $code"; exit 1; }
+          node dist/cli.js scan examples/demo-app --only no-such-rule; code=$?
+          [ "$code" -eq 1 ] || { echo "unknown --only: expected exit 1, got $code"; exit 1; }
+      - name: Demo app reports exactly the seeded defects
+        run: |
+          node dist/cli.js scan examples/demo-app --format json --output demo.json || true
+          node -e '
+            const r = require("./demo.json").results;
+            const n = (s) => r.flatMap((x) => x.findings).filter((f) => f.severity === s).length;
+            if (n("error") !== 14 || n("warning") !== 1) { console.error(`expected 14 errors + 1 warning, got ${n("error")} + ${n("warning")}`); process.exit(1); }
+          '
+      - name: Leak gate (generic secret patterns)
+        run: node scripts/leak-check.mjs
+
+  action:
+    name: GitHub Action self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Run the action on the demo app (it must fail the gate)
+        id: kg
+        continue-on-error: true
+        uses: ./
+        with:
+          path: examples/demo-app
+          upload-sarif: 'false'
+      - name: The gate failed and SARIF was written
+        run: |
+          [ "${{ steps.kg.outcome }}" = "failure" ] || { echo "expected the gate to fail on the demo app"; exit 1; }
+          node -e 'const s=JSON.parse(require("fs").readFileSync("kontrolg.sarif","utf8")); if (s.version !== "2.1.0" || !s.runs[0].results.length) process.exit(1)'

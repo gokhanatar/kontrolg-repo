@@ -1,0 +1,6 @@
+{
+  "name": "fixture-bad",
+  "scripts": { "build": "tsc" },
+  "devDependencies": { "javascript-obfuscator": "4.0.0" },
+  "dependencies": { "@capgo/capacitor-updater": "6.0.0" }
+}

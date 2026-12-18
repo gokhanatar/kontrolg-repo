@@ -63,6 +63,8 @@ If no answer comes, assume the most conservative case (live + sensitive data) an
 
 ### Phase 2 — Scan
 
+**Run the deterministic engine first, if it is available** (`node <kontrolg-repo>/dist/cli.js scan . --format json`, after `npm ci && npm run build` in the kontrolg repo). Its findings are already proven with file and line: copy them into the report as-is, with their rule ids, and do not re-derive them by hand. A rule it reports as `skipped` was not checked — say so, never count it as clean. Then spend this phase on what a pattern cannot judge.
+
 Read `references/audit-rules.md` — the stack-specific commands and detection patterns live there.
 
 The detection commands are tuned to JavaScript/TypeScript (React, Vite, Node, Capacitor) plus Postgres/Supabase and Firebase. If the project is on another stack — Django, Rails, Go, .NET, Laravel, Spring — the *principles* in every category still apply, but the grep commands will not match. In that case, use each category as a checklist: read for the same shape of mistake in that ecosystem's idioms, and never mark a category "clean" just because a JS-shaped search found nothing. Say the automated check does not cover this stack and you inspected by hand.
@@ -77,13 +79,14 @@ Scan order (higher is more critical):
 4. Data layer (indexes, N+1, transactions, migrations, money and date types)
 5. Idempotency and consistency, including **race conditions and read-modify-write** — the interleaving bugs where payment and inventory logic breaks
 6. Time and money arithmetic — timezone/DST drift, duration from `Date.now()`, float money, rounding order, client-supplied time
-7. Startup and runtime performance — **measure a baseline first** (`references/performance-audit.md`, section 0). No performance finding is written without a number; "feels slow" is not a finding. After each fix, measure the same metric again and put the before/after row in the report.
-8. Error handling and observability
+7. Startup and runtime performance — **measure a baseline first** (`references/performance-audit.md`, section 0). No performance finding is written without a number; "feels slow" is not a finding. After each fix, measure the same metric again and put the before/after row in the report. **List rendering is the most common stutter**: a full-array `.map()` with no windowing or paging, an infinite-scroll `IntersectionObserver` bound to the wrong scroll root so it never fires, per-row O(n²) `findIndex` lookups, and the same helper called several times per row — see `performance-audit.md` §5.
+8. Error handling and observability — including **structured error detail lost across a service boundary**: when an RPC error carries a machine-readable reason, does the client read the field that actually survives transport, or collapse five distinct causes into one generic message?
+8b. **Client state vs. persistence drift** — optimistic in-memory writes that a persist-layer sanitizer strips on the way to disk, with no reconciliation on the success path. Invisible for the whole session that created the data; surfaces as silent data loss on the next launch.
 9. Async, cancellation, resource leaks
 10. API surface (pagination, rate limits, error format)
 11. Deploy and configuration hygiene
 12. Dependencies and supply chain — lockfile, reachable advisories, install scripts, unpinned ranges (ranked, not a wall of upgrades)
-13. Store and regulatory compliance (GDPR/CCPA, account deletion, permissions) — if mobile or handling user data
+13. Store and regulatory compliance (GDPR/CCPA, account deletion, permissions) — if mobile or handling user data. **If the app sells in-app purchases, audit the paywall as its own surface** (`audit-rules.md` §11): every advertised benefit must actually be gated (a feature sold but running for free is a revenue leak and a rejection), prices must come from the store not hard-coded, Terms/Privacy links must resolve (curl them), Restore Purchases and auto-renew disclosure must exist, and the entitlement object must carry the real product/renewal state — not a constant.
 
 If a category does not apply, write one line — **"not applicable — why"** — and move on. This raises the credibility of the whole report.
 

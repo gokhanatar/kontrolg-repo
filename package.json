@@ -1,0 +1,50 @@
+{
+  "name": "kontrolg",
+  "version": "2.0.0-alpha.1",
+  "description": "Deterministic pre-ship checks for mobile apps (Capacitor, React, native iOS) — the failures that get builds rejected or ship broken, proven with file-and-line evidence.",
+  "type": "module",
+  "bin": {
+    "kontrolg": "dist/cli.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "leak-check": "node scripts/leak-check.mjs",
+    "scan": "node dist/cli.js scan",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "keywords": [
+    "static-analysis",
+    "app-store",
+    "google-play",
+    "capacitor",
+    "ios",
+    "in-app-purchase",
+    "linter",
+    "sarif",
+    "claude-code"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gokhanatar/kontrolg-repo.git"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^3.2.7",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "whatsNew": {
+    "title": "What's new",
+    "promise": "Thank you for using the app.",
+    "cta": "OK",
+    "proTitle": "Go further with Pro",
+    "proDesc": "Unlock every feature.",
+    "items": {
+      "dark": {
+        "title": "Dark mode",
+        "body": "Easier on the eyes."
+      },
+      "sync": {
+        "title": "Sync",
+        "body": "Your data on every device."
+      }
+    }
+  }
+}

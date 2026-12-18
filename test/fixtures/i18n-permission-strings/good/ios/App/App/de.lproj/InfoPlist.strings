@@ -1,0 +1,3 @@
+/* German */
+"NSCameraUsageDescription" = "Die Kamera scannt einen Barcode.";
+"NSLocationWhenInUseUsageDescription" = "Der Standort zeigt Geschaefte in der Naehe.";

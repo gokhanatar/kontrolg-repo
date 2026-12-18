@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="708" viewBox="0 0 1024 708" role="img" aria-label="kontrolg — demo app">
+  <rect width="1024" height="708" rx="12" fill="#0b1020"/>
+  <rect width="1024" height="34" rx="12" fill="#151b2e"/>
+  <rect y="22" width="1024" height="12" fill="#151b2e"/>
+  <circle cx="20" cy="17" r="6" fill="#ff5f57"/><circle cx="40" cy="17" r="6" fill="#febc2e"/><circle cx="60" cy="17" r="6" fill="#28c840"/>
+  <text x="512" y="22" text-anchor="middle" fill="#7f8aa3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">kontrolg — demo app</text>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14">
+  <text x="22" y="61" xml:space="preserve"><tspan fill="#7f8aa3">$</tspan><tspan fill="#d6deeb"> kontrolg scan examples/demo-app --only review,store,assets,layout/sheet-focus</tspan></text>
+  <text x="22" y="81" xml:space="preserve"><tspan fill="#ff6b81">  ✗ review/hidden-features</tspan><tspan fill="#d6deeb">  No hidden, dormant or review-aware behaviour</tspan></text>
+  <text x="22" y="101" xml:space="preserve"><tspan fill="#d6deeb">      ✗ </tspan><tspan fill="#6cc7ff">src/pro.ts:4</tspan><tspan fill="#d6deeb">  ENV-FORCE-UNLOCK (2.5.19 + 3.1.1): Premium or unlock switched by an environment variable</tspan></text>
+  <text x="22" y="121" xml:space="preserve"><tspan fill="#7f8aa3">          │ export const forcePro = import.meta.env.VITE_FORCE_PREMIUM === '1';</tspan></text>
+  <text x="22" y="141" xml:space="preserve"><tspan fill="#7f8aa3">          └ fix: Wrap the branch in `import.meta.env.DEV` (Swift: `#if DEBUG`) or delete it. A production build…</tspan></text>
+  <text x="22" y="161" xml:space="preserve"><tspan fill="#3ddc97">  ✓ review/ugc-safeguards</tspan><tspan fill="#7f8aa3">  User content, AI generation and anonymous chat need safeguards</tspan></text>
+  <text x="22" y="181" xml:space="preserve"><tspan fill="#ff6b81">  ✗ review/permission-denied-path</tspan><tspan fill="#d6deeb">  Permission requests always settle</tspan></text>
+  <text x="22" y="201" xml:space="preserve"><tspan fill="#d6deeb">      ! </tspan><tspan fill="#6cc7ff">src/nearby.ts:3</tspan><tspan fill="#d6deeb">  GEOLOCATION-NO-TIMEOUT (5.1.5 + 2.1): Browser geolocation requested without a timeout</tspan></text>
+  <text x="22" y="221" xml:space="preserve"><tspan fill="#7f8aa3">          │ navigator.geolocation.getCurrentPosition(cb);</tspan></text>
+  <text x="22" y="241" xml:space="preserve"><tspan fill="#7f8aa3">          └ fix: Pass `{ timeout: 10000 }` and an error callback to `navigator.geolocation`, and continue witho…</tspan></text>
+  <text x="22" y="261" xml:space="preserve"><tspan fill="#3ddc97">  ✓ review/external-payment-and-ratings</tspan><tspan fill="#7f8aa3">  No external checkout links and no review gating</tspan></text>
+  <text x="22" y="281" xml:space="preserve"><tspan fill="#ff6b81">  ✗ store/trademarks</tspan><tspan fill="#d6deeb">  No third-party marks, lookalike names or wrong Apple names in shipped text</tspan></text>
+  <text x="22" y="301" xml:space="preserve"><tspan fill="#d6deeb">      ✗ </tspan><tspan fill="#6cc7ff">fastlane/metadata/en-US/subtitle.txt:1</tspan><tspan fill="#d6deeb">  subtitle: "iPhone" is flagged as Apple product name: iPhone: an…</tspan></text>
+  <text x="22" y="321" xml:space="preserve"><tspan fill="#7f8aa3">          │ Best budget app for iPhone</tspan></text>
+  <text x="22" y="341" xml:space="preserve"><tspan fill="#7f8aa3">          └ fix: Remove the Apple name from name, subtitle and keywords; elsewhere use "for iPhone" with the ex…</tspan></text>
+  <text x="22" y="361" xml:space="preserve"><tspan fill="#ff6b81">  ✗ assets/no-remote-assets</tspan><tspan fill="#d6deeb">  Images, fonts and media ship inside the app</tspan></text>
+  <text x="22" y="381" xml:space="preserve"><tspan fill="#d6deeb">      ✗ </tspan><tspan fill="#6cc7ff">src/Header.tsx:4</tspan><tspan fill="#d6deeb">  remote file (image/font/audio/video)</tspan></text>
+  <text x="22" y="401" xml:space="preserve"><tspan fill="#7f8aa3">          │ &lt;img src="https://cdn.example.com/brand/logo.png" alt="Pocket Ledger" /&gt;</tspan></text>
+  <text x="22" y="421" xml:space="preserve"><tspan fill="#7f8aa3">          └ fix: Download the file into the app (e.g. src/assets/) and import it, or inline it as a data URI.</tspan></text>
+  <text x="22" y="441" xml:space="preserve"><tspan fill="#d6deeb">      ✗ </tspan><tspan fill="#6cc7ff">src/Header.tsx:4</tspan><tspan fill="#d6deeb">  &lt;img&gt; with a remote src</tspan></text>
+  <text x="22" y="461" xml:space="preserve"><tspan fill="#7f8aa3">          │ &lt;img src="https://cdn.example.com/brand/logo.png" alt="Pocket Ledger" /&gt;</tspan></text>
+  <text x="22" y="481" xml:space="preserve"><tspan fill="#7f8aa3">          └ fix: Download the file into the app (e.g. src/assets/) and import it, or inline it as a data URI.</tspan></text>
+  <text x="22" y="501" xml:space="preserve"><tspan fill="#ff6b81">  ✗ layout/sheet-focus</tspan><tspan fill="#d6deeb">  Dialogs and sheets use a portal, keep input focus and can be closed</tspan></text>
+  <text x="22" y="521" xml:space="preserve"><tspan fill="#d6deeb">      ✗ </tspan><tspan fill="#6cc7ff">src/NoteSheet.tsx:5</tspan><tspan fill="#d6deeb">  FOCUS-EFFECT-CALLBACK-DEP the effect that calls .focus() depends on a callback [on…</tspan></text>
+  <text x="22" y="541" xml:space="preserve"><tspan fill="#7f8aa3">          │ useEffect(() =&gt; { field.current?.focus(); }, [onClose]);</tspan></text>
+  <text x="22" y="561" xml:space="preserve"><tspan fill="#7f8aa3">          └ fix: Keep the callback in a ref and use an empty dependency array for the focus effect.</tspan></text>
+  <text x="22" y="581" xml:space="preserve"><tspan fill="#d6deeb">      ✗ </tspan><tspan fill="#6cc7ff">src/NoteSheet.tsx:7</tspan><tspan fill="#d6deeb">  DIALOG-NO-PORTAL the dialog is not moved to &lt;body&gt; with a portal, so it stays insi…</tspan></text>
+  <text x="22" y="601" xml:space="preserve"><tspan fill="#7f8aa3">          │ &lt;div role="dialog" className="sheet"&gt;</tspan></text>
+  <text x="22" y="621" xml:space="preserve"><tspan fill="#7f8aa3">          └ fix: Render it with createPortal(..., document.body), or use a native &lt;dialog&gt; with showModal().</tspan></text>
+  <text x="22" y="641" xml:space="preserve"></text>
+  <text x="22" y="661" xml:space="preserve"><tspan fill="#7f8aa3">  7 rule(s) ran, 0 skipped, 44 ms</tspan></text>
+  <text x="22" y="681" xml:space="preserve"><tspan fill="#ff6b81">✗ RESULT: FAIL — 6 error(s), 1 warning(s), 0 note(s)</tspan></text>
+  </g>
+</svg>

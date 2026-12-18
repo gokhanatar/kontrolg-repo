@@ -1,0 +1,4 @@
+{
+  "name": "ai-fixture",
+  "dependencies": { "@anthropic-ai/sdk": "1.0.0" }
+}
