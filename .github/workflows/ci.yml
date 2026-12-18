@@ -30,5 +30,7 @@ jobs:
           node dist/cli.js scan test/fixtures/no-remote-assets/bad --only assets; code=$?
           [ "$code" -eq 2 ] || { echo "expected exit 2, got $code"; exit 1; }
           node dist/cli.js scan test/fixtures/no-remote-assets/good --only assets || exit 1
+          node dist/cli.js scan examples/demo-app >/dev/null; code=$?
+          [ "$code" -eq 2 ] || { echo "demo app: expected exit 2, got $code"; exit 1; }
       - name: Leak gate (generic secret patterns)
         run: node scripts/leak-check.mjs

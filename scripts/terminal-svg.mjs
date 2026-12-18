@@ -18,7 +18,7 @@ const PALETTE = {
   fg: '#d6deeb', bg: '#0b1020', chrome: '#151b2e', muted: '#7f8aa3',
   31: '#ff6b81', 32: '#3ddc97', 33: '#ffcc66', 36: '#6cc7ff', 90: '#7f8aa3',
 };
-const CHAR_W = 8.4;
+const CHAR_W = 8.75; // conservative: wider than Menlo/SF Mono at 14px, so text never touches the edge
 const LINE_H = 20;
 const PAD = 22;
 const TOP = 46;
