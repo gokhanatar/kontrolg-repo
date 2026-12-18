@@ -1,7 +1,9 @@
 import type { Rule } from '../types.js';
+import { iapRefundRevocation } from './iap-refund-revocation.js';
 import { noRemoteAssets } from './no-remote-assets.js';
 
 /** Registry. Order is report order: highest-stakes areas first. */
 export const ALL_RULES: Rule[] = [
+  iapRefundRevocation,
   noRemoteAssets,
 ];
