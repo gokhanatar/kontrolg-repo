@@ -121,3 +121,33 @@ describe('version', () => {
     expect(VERSION).toBe(pkg.version);
   });
 });
+
+describe('hardening', () => {
+  it('never reads a symlink that points outside the project', async () => {
+    const outside = tempProject({ 'secret.txt': 'TOKEN' });
+    const dir = tempProject({ 'src/a.ts': 'x' });
+    fs.symlinkSync(path.join(outside, 'secret.txt'), path.join(dir, 'src', 'link.ts'));
+    fs.symlinkSync(path.join(outside, 'secret.txt'), path.join(dir, 'package.json'));
+    const ctx = createContext(dir);
+    expect(ctx.files(['src'], /\.ts$/).map((f) => f.path)).toEqual(['src/a.ts']);
+    expect(ctx.read('package.json')).toBe('');
+  });
+
+  it('strips terminal control characters from scanned evidence', async () => {
+    const report = await runRules(createContext(tempProject({})), [rule({
+      check: () => ({ findings: [{ ruleId: '', severity: 'error', message: 'm\x1b[2J', evidence: '\x1b]0;pwned\x07x' }] }),
+    })]);
+    const out = renderText(report);
+    expect(out).not.toContain('\x1b[2J');
+    expect(out).not.toContain('\x1b]0;');
+  });
+
+  it('scans a pathological minified line in linear-ish time', async () => {
+    const { noRemoteAssets } = await import('../src/rules/no-remote-assets.js');
+    const line = `const u = "${'https://a'.repeat(20000)}";`;
+    const ctx = createContext(tempProject({ 'src/min.js': line }));
+    const t = Date.now();
+    await runRules(ctx, [noRemoteAssets]);
+    expect(Date.now() - t).toBeLessThan(2000);
+  });
+});

@@ -1,5 +1,8 @@
 import type { ScanReport, Severity } from '../types.js';
 
+/** Strip C0/C1 control characters so scanned file content cannot drive the terminal. */
+const clean = (s: string | undefined): string => (s ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
+
 const ICON: Record<Severity, string> = { error: '✗', warning: '!', note: '·' };
 
 export interface TextOptions {
@@ -18,7 +21,7 @@ export function renderText(report: ScanReport, opts: TextOptions = {}): string {
       continue;
     }
     if (r.status === 'error') {
-      out.push(c(31, `  ✗ ${r.rule.id}  CRASHED: ${r.error}`));
+      out.push(c(31, `  ✗ ${r.rule.id}  CRASHED: ${clean(r.error)}`));
       continue;
     }
     if (r.status === 'pass') {
@@ -28,14 +31,14 @@ export function renderText(report: ScanReport, opts: TextOptions = {}): string {
       for (const f of r.findings) {
         counts[f.severity]++;
         const loc = f.file ? `${f.file}${f.line ? `:${f.line}` : ''}` : '(project)';
-        out.push(`      ${ICON[f.severity]} ${c(36, loc)}  ${f.message}`);
-        if (f.evidence) out.push(c(90, `          │ ${f.evidence}`));
-        if (f.fix) out.push(c(90, `          └ fix: ${f.fix}`));
+        out.push(`      ${ICON[f.severity]} ${c(36, clean(loc))}  ${clean(f.message)}`);
+        if (f.evidence) out.push(c(90, `          │ ${clean(f.evidence)}`));
+        if (f.fix) out.push(c(90, `          └ fix: ${clean(f.fix)}`));
       }
     }
     if (opts.verbose) {
-      for (const n of r.notes) out.push(c(90, `      note: ${n}`));
-      for (const s of r.suppressed) out.push(c(90, `      suppressed ${s.file ?? ''}: ${s.reason}`));
+      for (const n of r.notes) out.push(c(90, `      note: ${clean(n)}`));
+      for (const s of r.suppressed) out.push(c(90, `      suppressed ${clean(s.file)}: ${clean(s.reason)}`));
     }
   }
 

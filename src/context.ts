@@ -29,7 +29,15 @@ export function createContext(rootArg: string, opts: ContextOptions = {}): Proje
   if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
     throw new Error(`not a directory: ${root}`);
   }
+  const realRoot = fs.realpathSync(root);
   const cache = new Map<string, string>();
+  /** Resolves symlinks and refuses anything that lands outside the project root. */
+  const inside = (p: string): boolean => {
+    try {
+      const real = fs.realpathSync(p);
+      return real === realRoot || real.startsWith(realRoot + path.sep);
+    } catch { return false; }
+  };
   const abs = (rel: string) => path.join(root, rel);
   const toRel = (p: string) => path.relative(root, p).split(path.sep).join('/');
 
@@ -38,8 +46,9 @@ export function createContext(rootArg: string, opts: ContextOptions = {}): Proje
     if (hit !== undefined) return hit;
     let text = '';
     try {
-      const st = fs.statSync(abs(rel));
-      if (st.isFile() && st.size <= MAX_FILE_BYTES) text = fs.readFileSync(abs(rel), 'utf8');
+      const p = abs(rel);
+      const st = fs.statSync(p);
+      if (st.isFile() && st.size <= MAX_FILE_BYTES && inside(p)) text = fs.readFileSync(p, 'utf8');
     } catch { /* missing or unreadable: '' */ }
     cache.set(rel, text);
     return text;
@@ -65,6 +74,7 @@ export function createContext(rootArg: string, opts: ContextOptions = {}): Proje
       if (e.isDirectory()) {
         if (!e.name.startsWith('.')) walk(p, pattern, skip, out, depth + 1);
       } else if (e.isFile() && pattern.test(e.name)) {
+        // Dirent does not follow symlinks: linked files and directories are never walked.
         out.push(p);
       }
     }
@@ -75,7 +85,7 @@ export function createContext(rootArg: string, opts: ContextOptions = {}): Proje
     const out: string[] = [];
     for (const r of roots) {
       const p = abs(r);
-      if (!fs.existsSync(p)) continue;
+      if (!fs.existsSync(p) || !inside(p)) continue;
       if (fs.statSync(p).isDirectory()) walk(p, pattern, skip, out, 0);
       else out.push(p);
     }

@@ -10,9 +10,10 @@ const TEXT = /\.(tsx?|jsx?|mjs|cjs|html?|css|scss|json|swift)$/i;
 const SKIP = ['android', 'fastlane', 'screenshots', 'store-assets'];
 const EXT = 'png|jpe?g|webp|gif|svg|ico|avif|heic|bmp|woff2?|ttf|otf|eot|mp3|mp4|wav|m4a|aac|ogg|webm|mov|lottie';
 
+// Quantifiers are bounded (2048) so a pathological minified line cannot make a scan quadratic.
 const PATTERNS: Array<[string, RegExp]> = [
-  ['remote file (image/font/audio/video)', new RegExp(`https?://[^\\s"'\`)<>]+\\.(${EXT})(\\?[^\\s"'\`)<>]*)?(?=["'\`)\\s<>]|$)`, 'gi')],
-  ['image/font CDN', /https?:\/\/[a-z0-9.-]*(mzstatic\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|images\.unsplash\.com|picsum\.photos|gravatar\.com|placehold\.co|via\.placeholder\.com|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)[^\s"'`)<>]*/gi],
+  ['remote file (image/font/audio/video)', new RegExp(`https?://[^\\s"'\`)<>]{1,2048}\\.(${EXT})(\\?[^\\s"'\`)<>]{0,2048})?(?=["'\`)\\s<>]|$)`, 'gi')],
+  ['image/font CDN', /https?:\/\/[a-z0-9.-]*(mzstatic\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|images\.unsplash\.com|picsum\.photos|gravatar\.com|placehold\.co|via\.placeholder\.com|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)[^\s"'`)<>]{0,2048}/gi],
   ['<img> with a remote src', /<img\b[^>]*\bsrc\s*=\s*["']https?:/gi],
   ['CSS url() pointing at the network', /url\(\s*["']?https?:/gi],
   ['<link>/<script> loaded from the network', /<(link|script)\b[^>]*\b(href|src)\s*=\s*["']https?:/gi],
