@@ -1,0 +1,8 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": { "localizations": { "fr": { "stringUnit": { "state": "translated", "value": "La camera sert a scanner un code-barres." } } } },
+    "NSLocationWhenInUseUsageDescription": { "localizations": { "fr": { "stringUnit": { "state": "translated", "value": "La position sert a afficher les magasins proches." } } } }
+  },
+  "version": "1.0"
+}
