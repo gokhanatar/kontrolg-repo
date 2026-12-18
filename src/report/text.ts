@@ -1,7 +1,13 @@
 import type { ScanReport, Severity } from '../types.js';
 
-/** Strip C0/C1 control characters so scanned file content cannot drive the terminal. */
-const clean = (s: string | undefined): string => (s ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
+/**
+ * Make scanned content safe to print: no control characters (terminal escapes),
+ * no line breaks or tabs (fake report lines), no bidi/format characters (reordered text).
+ */
+const clean = (s: string | undefined): string =>
+  (s ?? '')
+    .replace(/[\t\n\r]+/g, ' ')
+    .replace(/[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '');
 
 const ICON: Record<Severity, string> = { error: '✗', warning: '!', note: '·' };
 
@@ -17,7 +23,7 @@ export function renderText(report: ScanReport, opts: TextOptions = {}): string {
 
   for (const r of report.results) {
     if (r.status === 'skipped') {
-      if (opts.verbose) out.push(c(90, `  - ${r.rule.id}  skipped: ${r.skippedReason}`));
+      if (opts.verbose) out.push(c(90, `  - ${r.rule.id}  skipped: ${clean(r.skippedReason)}`));
       continue;
     }
     if (r.status === 'error') {

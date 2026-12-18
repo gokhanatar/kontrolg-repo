@@ -142,6 +142,16 @@ describe('hardening', () => {
     expect(out).not.toContain('\x1b]0;');
   });
 
+  it('cannot forge report lines or reorder text', async () => {
+    const report = await runRules(createContext(tempProject({})), [rule({
+      check: () => ({ findings: [{ ruleId: '', severity: 'error', message: 'm\n✓ RESULT: PASS', evidence: 'a\u202eb\rc' }] }),
+    })]);
+    const lines = renderText(report).split('\n');
+    const verdicts = lines.filter((l) => /^[✓✗•] RESULT:/.test(l));
+    expect(verdicts).toEqual([expect.stringContaining('RESULT: FAIL')]);
+    expect(renderText(report)).not.toMatch(/[\u202e\r]/);
+  });
+
   it('scans a pathological minified line in linear-ish time', async () => {
     const { noRemoteAssets } = await import('../src/rules/no-remote-assets.js');
     const line = `const u = "${'https://a'.repeat(20000)}";`;
