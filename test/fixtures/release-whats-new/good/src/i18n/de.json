@@ -1,0 +1,19 @@
+{
+  "whatsNew": {
+    "title": "Neu",
+    "promise": "Danke, dass du die App nutzt.",
+    "cta": "OK",
+    "proTitle": "Mehr mit Pro",
+    "proDesc": "Alle Funktionen freischalten.",
+    "items": {
+      "dark": {
+        "title": "Dunkelmodus",
+        "body": "Schonend fuer die Augen."
+      },
+      "sync": {
+        "title": "Sync",
+        "body": "Deine Daten ueberall."
+      }
+    }
+  }
+}

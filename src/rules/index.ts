@@ -9,6 +9,7 @@ import { reviewPermissionDeniedPath } from './review-permission-denied-path.js';
 import { reviewExternalPaymentAndRatings } from './review-external-payment-and-ratings.js';
 import { storeTrademarks } from './store-trademarks.js';
 import { i18nPermissionStrings } from './i18n-permission-strings.js';
+import { releaseWhatsNew } from './release-whats-new.js';
 
 /** Registry. Order is report order: highest-stakes areas first. */
 export const ALL_RULES: Rule[] = [
@@ -22,4 +23,5 @@ export const ALL_RULES: Rule[] = [
   noRemoteAssets,
   storeTrademarks,
   i18nPermissionStrings,
+  releaseWhatsNew,
 ];

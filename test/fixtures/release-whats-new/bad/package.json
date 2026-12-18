@@ -1,0 +1,4 @@
+{
+  "name": "example",
+  "dependencies": { "@revenuecat/purchases-capacitor": "^8.0.0" }
+}
