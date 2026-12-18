@@ -30,6 +30,10 @@ Options
 Exit codes
   0 pass · 2 findings at or above --fail-on · 1 a rule crashed or bad input · 3 nothing to check`;
 
+/** NO_COLOR (no-color.org) wins; FORCE_COLOR forces colour when piped; otherwise colour only on a TTY. */
+const useColor = (): boolean =>
+  !process.env.NO_COLOR && (Boolean(process.env.FORCE_COLOR && process.env.FORCE_COLOR !== '0') || Boolean(process.stdout.isTTY));
+
 /** Opt-in side effect: run the target project's vitest suite for specific files. */
 function vitestRunner(root: string, files: string[]): TestRunResult {
   const r = spawnSync('npx', ['--no-install', 'vitest', 'run', ...files], { cwd: root, encoding: 'utf8', timeout: 240_000 });
@@ -79,10 +83,10 @@ async function main(argv: string[]): Promise<number> {
     ? JSON.stringify(report, null, 2)
     : format === 'sarif'
       ? renderSarif(report)
-      : renderText(report, { verbose: values.verbose, color: !values.output && process.stdout.isTTY });
+      : renderText(report, { verbose: values.verbose, color: !values.output && useColor() });
   if (values.output) {
     fs.writeFileSync(values.output, `${body}\n`);
-    if (format !== 'text') console.log(renderText(report, { color: process.stdout.isTTY }));
+    if (format !== 'text') console.log(renderText(report, { color: useColor() }));
   } else {
     console.log(body);
   }

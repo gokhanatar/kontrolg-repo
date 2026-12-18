@@ -16,18 +16,22 @@ import { layoutSheetFocus } from './layout-sheet-focus.js';
 
 /** Registry. Order is report order: highest-stakes areas first. */
 export const ALL_RULES: Rule[] = [
-  iapRefundRevocation,
-  iapSubscriptionLogic,
-  securityBackendHardening,
+  // App Review: what gets a build rejected
   reviewHiddenFeatures,
   reviewUgcSafeguards,
   reviewPermissionDeniedPath,
   reviewExternalPaymentAndRatings,
-  noRemoteAssets,
   storeTrademarks,
+  // Money: what loses revenue or grants access for free
+  iapRefundRevocation,
+  iapSubscriptionLogic,
+  // Backend
+  securityBackendHardening,
+  // What ships broken on a real device
   i18nPermissionStrings,
-  releaseWhatsNew,
-  iosWidgetConfig,
+  noRemoteAssets,
   layoutSafeArea,
   layoutSheetFocus,
+  iosWidgetConfig,
+  releaseWhatsNew,
 ];
