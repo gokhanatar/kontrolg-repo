@@ -9,6 +9,14 @@ export interface RunOptions {
   now?: () => number;
 }
 
+/**
+ * Selectors in --only that match no rule id and no area. A typo must not turn
+ * into "nothing to check" and pass a CI gate silently.
+ */
+export function unknownSelectors(only: string[], rules: Pick<Rule, 'id'>[]): string[] {
+  return only.filter((o) => !rules.some((r) => r.id === o || r.id.startsWith(`${o}/`)));
+}
+
 const matchesOnly = (id: string, only?: string[]) =>
   !only?.length || only.some((o) => id === o || id.startsWith(`${o}/`));
 

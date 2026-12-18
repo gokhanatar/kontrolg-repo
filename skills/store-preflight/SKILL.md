@@ -42,7 +42,7 @@ ls ios/App/App 2>/dev/null; ls android/app/src/main 2>/dev/null
 cat android/app/build.gradle 2>/dev/null | head -40
 ```
 
-If the kontrolg engine is available, run it now: `npx kontrolg scan . --only review,store,iap,i18n --format json`. Its `review/*`, `store/*`, `iap/*` and `i18n/*` findings are blockers or risks with evidence attached; carry them into the report under their rule ids instead of re-checking those patterns by hand.
+If the kontrolg engine is available, run it now: `node <kontrolg-repo>/dist/cli.js scan . --only review,store,iap,i18n --format json` (build it once with `npm ci && npm run build` in the kontrolg repo). Its `review/*`, `store/*`, `iap/*` and `i18n/*` findings are blockers or risks with evidence attached; carry them into the report under their rule ids instead of re-checking those patterns by hand.
 
 Determine:
 - **Platform**: iOS, Android, or both. Native, Capacitor, React Native, Flutter?

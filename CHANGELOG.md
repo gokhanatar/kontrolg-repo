@@ -108,7 +108,7 @@ kontrolg gains a deterministic half. The skills keep the judgment; the new engin
   `review/hidden-features`, `review/ugc-safeguards`, `review/permission-denied-path`, `review/external-payment-and-ratings`, `store/trademarks`, `iap/refund-revocation`, `iap/subscription-logic`, `security/backend-hardening`, `i18n/permission-strings`, `assets/no-remote-assets`, `layout/safe-area`, `layout/sheet-focus`, `ios/widget-config`, `release/whats-new`.
 - **`.kontrolg.json`** — per-rule severity or `off`, and suppressions that must carry a written reason (20+ characters). Reasons travel into SARIF.
 - **GitHub Action** (`action.yml`) — scans, uploads SARIF to code scanning, gates the job.
-- **CI** on Node 20 and 22: typecheck, 95 tests with coverage, CLI smoke tests, leak gate.
+- **CI** on Node 20 and 22: typecheck, 97 tests with coverage, CLI smoke tests, leak gate.
 - **Docs** — a page per rule (what it catches, why, example, fix, suppression, limits), a demo app with seeded defects, a terminal capture generated from a real run, a roadmap.
 - **Leak gate** (`scripts/leak-check.mjs`) — generic secret shapes plus a private, never-committed denylist, over the working tree or a commit range.
 

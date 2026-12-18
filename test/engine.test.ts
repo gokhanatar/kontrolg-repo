@@ -5,7 +5,7 @@ import { ConfigError, globToRegExp, loadConfig } from '../src/config.js';
 import { createContext } from '../src/context.js';
 import { renderSarif } from '../src/report/sarif.js';
 import { renderText } from '../src/report/text.js';
-import { exitCode, runRules } from '../src/runner.js';
+import { exitCode, runRules, unknownSelectors } from '../src/runner.js';
 import type { Rule } from '../src/types.js';
 import { VERSION } from '../src/version.js';
 import { tempProject } from './helpers/fixture.js';
@@ -61,6 +61,14 @@ describe('runner', () => {
   });
 });
 
+describe('--only validation', () => {
+  it('reports selectors that match no rule or area', () => {
+    const rules = [{ id: 'iap/refund-revocation' }, { id: 'store/trademarks' }];
+    expect(unknownSelectors(['iap', 'store/trademarks'], rules)).toEqual([]);
+    expect(unknownSelectors(['iap/refund', 'stores'], rules)).toEqual(['iap/refund', 'stores']);
+  });
+});
+
 describe('config', () => {
   it('suppresses a finding only with a real reason, and keeps it visible', async () => {
     const dir = tempProject({
@@ -112,6 +120,17 @@ describe('sarif', () => {
     expect(run.tool.driver.rules[0].id).toBe('test/sample');
     expect(run.results[0]).toMatchObject({ ruleId: 'test/sample', level: 'error' });
     expect(run.results[0].locations[0].physicalLocation.region.startLine).toBe(3);
+  });
+});
+
+describe('sarif uri prefix', () => {
+  it('makes paths repo-relative when the scanned project is a subdirectory', async () => {
+    const report = await runRules(createContext(tempProject({})), [rule()]);
+    const uri = (o?: Parameters<typeof renderSarif>[1]) =>
+      JSON.parse(renderSarif(report, o)).runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri;
+    expect(uri()).toBe('src/a.ts');
+    expect(uri({ uriPrefix: 'examples/demo-app' })).toBe('examples/demo-app/src/a.ts');
+    expect(uri({ uriPrefix: 'apps/mobile/' })).toBe('apps/mobile/src/a.ts');
   });
 });
 

@@ -63,7 +63,7 @@ If no answer comes, assume the most conservative case (live + sensitive data) an
 
 ### Phase 2 — Scan
 
-**Run the deterministic engine first, if it is available** (`npx kontrolg scan . --format json`, or `node <kontrolg-repo>/dist/cli.js scan . --format json`). Its findings are already proven with file and line: copy them into the report as-is, with their rule ids, and do not re-derive them by hand. A rule it reports as `skipped` was not checked — say so, never count it as clean. Then spend this phase on what a pattern cannot judge.
+**Run the deterministic engine first, if it is available** (`node <kontrolg-repo>/dist/cli.js scan . --format json`, after `npm ci && npm run build` in the kontrolg repo). Its findings are already proven with file and line: copy them into the report as-is, with their rule ids, and do not re-derive them by hand. A rule it reports as `skipped` was not checked — say so, never count it as clean. Then spend this phase on what a pattern cannot judge.
 
 Read `references/audit-rules.md` — the stack-specific commands and detection patterns live there.
 

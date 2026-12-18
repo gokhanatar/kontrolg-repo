@@ -7,7 +7,19 @@ import type { ScanReport, Severity } from '../types.js';
  */
 const LEVEL: Record<Severity, 'error' | 'warning' | 'note'> = { error: 'error', warning: 'warning', note: 'note' };
 
-export function renderSarif(report: ScanReport, docsBase = 'https://github.com/gokhanatar/kontrolg-repo/blob/main/docs/rules'): string {
+export interface SarifOptions {
+  /**
+   * Prefix for artifact URIs, relative to the repository root. Code scanning
+   * resolves URIs from the repo root, so scanning `apps/mobile` needs the prefix
+   * `apps/mobile/` or every annotation points at the wrong file.
+   */
+  uriPrefix?: string;
+  docsBase?: string;
+}
+
+export function renderSarif(report: ScanReport, opts: SarifOptions = {}): string {
+  const docsBase = opts.docsBase ?? 'https://github.com/gokhanatar/kontrolg-repo/blob/main/docs/rules';
+  const prefix = opts.uriPrefix ? `${opts.uriPrefix.replace(/\\/g, '/').replace(/\/+$/, '')}/` : '';
   const rules = report.results.map((r) => ({
     id: r.rule.id,
     name: r.rule.id.replace(/[/-](\w)/g, (_, ch: string) => ch.toUpperCase()),
@@ -26,7 +38,7 @@ export function renderSarif(report: ScanReport, docsBase = 'https://github.com/g
     message: { text: f.fix ? `${f.message} Fix: ${f.fix}` : f.message },
     locations: [{
       physicalLocation: {
-        artifactLocation: { uri: f.file ?? '.', uriBaseId: '%SRCROOT%' },
+        artifactLocation: { uri: f.file ? `${prefix}${f.file}` : prefix || '.', uriBaseId: '%SRCROOT%' },
         ...(f.line ? { region: { startLine: f.line, ...(f.evidence ? { snippet: { text: f.evidence } } : {}) } } : {}),
       },
     }],

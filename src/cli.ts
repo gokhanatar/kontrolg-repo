@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { ConfigError } from './config.js';
 import { createContext } from './context.js';
 import { renderSarif } from './report/sarif.js';
 import { renderText } from './report/text.js';
 import { ALL_RULES } from './rules/index.js';
-import { exitCode, runRules } from './runner.js';
+import { exitCode, runRules, unknownSelectors } from './runner.js';
 import type { Platform, Severity, TestRunResult } from './types.js';
 import { VERSION } from './version.js';
 
@@ -76,13 +77,20 @@ async function main(argv: string[]): Promise<number> {
   const platforms = values.platform ? (values.platform.split(',') as Platform[]) : undefined;
   if (platforms?.some((p) => p !== 'ios' && p !== 'android')) { console.error('--platform must be ios and/or android'); return 1; }
 
+  const only = values.only?.split(',').map((s) => s.trim()).filter(Boolean);
+  const unknown = only ? unknownSelectors(only, ALL_RULES) : [];
+  if (unknown.length) {
+    console.error(`--only: no rule or area named ${unknown.map((u) => `"${u}"`).join(', ')} (see: kontrolg rules)`);
+    return 1;
+  }
+
   const ctx = createContext(dir, { platforms, runTests: values['run-tests'] ? vitestRunner : undefined });
-  const report = await runRules(ctx, ALL_RULES, { only: values.only?.split(',').map((s) => s.trim()).filter(Boolean) });
+  const report = await runRules(ctx, ALL_RULES, { only });
 
   const body = format === 'json'
     ? JSON.stringify(report, null, 2)
     : format === 'sarif'
-      ? renderSarif(report)
+      ? renderSarif(report, { uriPrefix: path.relative(process.cwd(), ctx.root) })
       : renderText(report, { verbose: values.verbose, color: !values.output && useColor() });
   if (values.output) {
     fs.writeFileSync(values.output, `${body}\n`);

@@ -57,7 +57,7 @@ kontrolg rules
 
 ## Rules
 
-14 rules across 8 areas. Each links to a page with what it catches, why it matters, a bad/good example, how to fix it, how to suppress it, and **what it cannot see**.
+14 rules across 9 areas. Each links to a page with what it catches, why it matters, a bad/good example, how to fix it, how to suppress it, and **what it cannot see**.
 
 | Rule | Severity | Catches | Reference |
 |---|---|---|---|
@@ -120,7 +120,7 @@ Optional `.kontrolg.json` in the project root:
       "reason": "Marketing pages open in the system browser, not inside the app"
     }
   ],
-  "trademarks": { "block": ["Some App You Studied"] }
+  "trademarks": { "block": ["Acme Quest"] }
 }
 ```
 
@@ -183,7 +183,7 @@ Measured on this commit, not estimated:
 | | |
 |---|---|
 | Rules | 14, each with `bad` and `good` fixtures and a docs page |
-| Tests | 95 passing (Vitest), 14 fixture sets, 192 fixture files |
+| Tests | 97 passing (Vitest), 14 fixture sets, 192 fixture files |
 | Coverage | 94% statements · 88% branches · 99% functions |
 | Speed | ~0.1 s for the demo app on a laptop |
 | Supply chain | 0 runtime dependencies; dev-only TypeScript, Vitest, `@types/node` |
