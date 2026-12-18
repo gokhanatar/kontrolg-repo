@@ -1,0 +1,8 @@
+:root {
+  --safe-t: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --safe-b: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+}
+.dark { color: white; }
+.pb-safe { padding-bottom: var(--safe-b); }
+.page { padding-top: calc(var(--safe-t) + 12px); }
+.pt-safe { padding-top: var(--safe-t); }

@@ -1,0 +1,5 @@
+{
+  "appId": "com.example.demo",
+  "ios": { "contentInset": "never" },
+  "plugins": { "StatusBar": { "style": "DARK" } }
+}
