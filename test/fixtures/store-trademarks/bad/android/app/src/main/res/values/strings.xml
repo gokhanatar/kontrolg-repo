@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Grid Garden</string>
+    <string name="intro">A lot like Acme Quest, but calmer.</string>
+</resources>

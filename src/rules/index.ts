@@ -7,6 +7,7 @@ import { reviewHiddenFeatures } from './review-hidden-features.js';
 import { reviewUgcSafeguards } from './review-ugc-safeguards.js';
 import { reviewPermissionDeniedPath } from './review-permission-denied-path.js';
 import { reviewExternalPaymentAndRatings } from './review-external-payment-and-ratings.js';
+import { storeTrademarks } from './store-trademarks.js';
 
 /** Registry. Order is report order: highest-stakes areas first. */
 export const ALL_RULES: Rule[] = [
@@ -18,4 +19,5 @@ export const ALL_RULES: Rule[] = [
   reviewPermissionDeniedPath,
   reviewExternalPaymentAndRatings,
   noRemoteAssets,
+  storeTrademarks,
 ];
