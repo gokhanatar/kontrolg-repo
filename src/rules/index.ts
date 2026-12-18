@@ -12,6 +12,7 @@ import { i18nPermissionStrings } from './i18n-permission-strings.js';
 import { releaseWhatsNew } from './release-whats-new.js';
 import { iosWidgetConfig } from './ios-widget-config.js';
 import { layoutSafeArea } from './layout-safe-area.js';
+import { layoutSheetFocus } from './layout-sheet-focus.js';
 
 /** Registry. Order is report order: highest-stakes areas first. */
 export const ALL_RULES: Rule[] = [
@@ -28,4 +29,5 @@ export const ALL_RULES: Rule[] = [
   releaseWhatsNew,
   iosWidgetConfig,
   layoutSafeArea,
+  layoutSheetFocus,
 ];
